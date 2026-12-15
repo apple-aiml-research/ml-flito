@@ -1,0 +1,19 @@
+lito.integrations.trellis2
+==========================
+
+This directory contains code vendored and modified from a third-party project.
+
+1. TRELLIS.2 (https://github.com/microsoft/TRELLIS.2), commit 75fbf01. License: MIT.
+   Copyright (c) Microsoft Corporation. The full license text is in LICENSE.
+   Only what the shape and material decoders of TRELLIS.2-4B (its SC-VAEs) need for inference is vendored:
+   - modules/sparse/basic.py, modules/sparse/linear.py: copied; the code is unchanged.
+   - modules/sparse/__init__.py, config.py, conv/, spatial/: trimmed to the names the decoders use; FlexGEMM is the
+     only sparse-convolution backend.
+   - modules/utils.py, modules/norm.py: trimmed to the decoders' helpers.
+   - models/sc_vaes/sparse_unet_vae.py: the decoder and the two blocks its configurations name.
+   - models/sc_vaes/fdg_vae.py: the shape decoder. Its forward returns the decoded voxels' dual-grid parameters instead
+     of meshes built by o_voxel's CUDA extension (lito.models.ovoxel_mesh builds the same mesh in numpy), and computes
+     the split weights' softplus accurately on MPS.
+   Each file's header names its upstream path and changes. All files are formatted with ruff.
+
+trellis2_utils.py and the __init__.py files of this package, models/, models/sc_vaes/ and modules/ are Apple's.

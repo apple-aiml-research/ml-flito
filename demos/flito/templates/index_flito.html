@@ -1,0 +1,3094 @@
+<!DOCTYPE html>
+<!--
+  For licensing see accompanying LICENSE file.
+  Copyright (C) 2026 Apple Inc. All Rights Reserved.
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FLiTo - Image to 3D</title>
+    <style>
+        :root {
+            /* Dark theme (default) */
+            --bg-primary: #000000;
+            --bg-secondary: #1c1c1e;
+            --bg-tertiary: #2c2c2e;
+            --bg-elevated: rgba(28, 28, 30, 0.8);
+            --text-primary: #ffffff;
+            --text-secondary: #98989d;
+            --border-color: rgba(255, 255, 255, 0.1);
+            --accent: #0a84ff;
+            --accent-hover: #409cff;
+            --success: #30d158;
+            --success-bg: rgba(48, 209, 88, 0.15);
+            --success-text: #30d158;
+            --viewer-bg: #000000;
+        }
+        [data-theme="light"] {
+            --bg-primary: #f5f5f7;
+            --bg-secondary: #ffffff;
+            --bg-tertiary: #f5f5f7;
+            --bg-elevated: rgba(255, 255, 255, 0.8);
+            --text-primary: #1d1d1f;
+            --text-secondary: #86868b;
+            --border-color: rgba(0, 0, 0, 0.04);
+            --accent: #007aff;
+            --accent-hover: #0066d6;
+            --success: #34c759;
+            --success-bg: linear-gradient(135deg, #d1f5d3 0%, #c8f0ca 100%);
+            --success-text: #1d7a2f;
+            --viewer-bg: #f5f5f7;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 40px 24px;
+            -webkit-font-smoothing: antialiased;
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+        .header {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            margin-bottom: 8px;
+        }
+        h1 {
+            text-align: center;
+            color: var(--text-primary);
+            font-weight: 700;
+            font-size: 2.5em;
+            letter-spacing: -0.02em;
+        }
+        .theme-toggle {
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+        }
+        .theme-toggle-label {
+            font-size: 0.8125em;
+            font-weight: 500;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .theme-toggle-track {
+            width: 52px;
+            height: 28px;
+            background: var(--bg-tertiary);
+            border-radius: 14px;
+            position: relative;
+            transition: background 0.3s ease;
+            border: 1px solid var(--border-color);
+        }
+        .theme-toggle-track::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 20px;
+            height: 20px;
+            background: var(--text-primary);
+            border-radius: 50%;
+            transition: transform 0.3s ease, background 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+        [data-theme="light"] .theme-toggle-track::after {
+            transform: translateX(24px);
+        }
+        .theme-toggle:hover .theme-toggle-track {
+            background: var(--bg-secondary);
+        }
+        .subtitle {
+            text-align: center;
+            color: var(--text-secondary);
+            margin-bottom: 40px;
+            font-size: 1.125em;
+            font-weight: 400;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+        .output-row {
+            display: flex;
+            flex-wrap: nowrap;
+            gap: 24px;
+        }
+        .panel {
+            background: var(--bg-elevated);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 28px;
+            flex: 1 1 400px;
+            min-width: 0;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border-color);
+            transition: background 0.3s ease, border-color 0.3s ease;
+        }
+        /* Portrait orientation: stack columns vertically */
+        @media (max-aspect-ratio: 4/3) {
+            .output-row {
+                flex-direction: column;
+            }
+            .panel {
+                flex: 1 1 auto;
+            }
+        }
+        /* Very tall screens (phones): additional adjustments */
+        @media (max-aspect-ratio: 3/4) {
+            body {
+                padding: 20px 16px;
+            }
+            .panel {
+                padding: 20px;
+                border-radius: 16px;
+            }
+            h1 {
+                font-size: 1.75em;
+            }
+            .subtitle {
+                font-size: 1em;
+                margin-bottom: 24px;
+            }
+            .theme-toggle-label {
+                display: none;
+            }
+            .preview-row {
+                flex-direction: column;
+                gap: 12px;
+            }
+            .image-preview {
+                height: 120px;
+            }
+            .viewer-container {
+                height: 50vh;
+            }
+        }
+        .panel h2 {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+            font-size: 1.25em;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+        }
+        .input-group { margin-bottom: 20px; }
+        .model-settings { margin-top: 20px; }
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-primary);
+            font-size: 0.9375em;
+            font-weight: 500;
+        }
+        .input-group input[type="file"] {
+            width: 100%;
+            padding: 12px 16px;
+            background: var(--bg-tertiary);
+            border: none;
+            border-radius: 12px;
+            color: var(--text-primary);
+            cursor: pointer;
+            font-size: 0.9375em;
+            transition: background 0.2s ease;
+        }
+        .input-group input[type="file"]:hover { background: var(--bg-secondary); }
+        .input-group input[type="range"] {
+            width: 100%;
+            margin-top: 8px;
+            height: 6px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            border-radius: 3px;
+            outline: none;
+        }
+        .input-group input[type="range"]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            background: var(--text-secondary);
+            border-radius: 3px;
+            opacity: 0.4;
+        }
+        .input-group input[type="range"]::-moz-range-track {
+            width: 100%;
+            height: 6px;
+            background: var(--text-secondary);
+            border-radius: 3px;
+            opacity: 0.4;
+        }
+        .input-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: var(--accent);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0, 122, 255, 0.3);
+            margin-top: -7px;
+        }
+        .input-group input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: var(--accent);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0, 122, 255, 0.3);
+            border: none;
+        }
+        .input-group .value {
+            float: right;
+            color: var(--accent);
+            font-weight: 600;
+        }
+        .input-group select {
+            width: 100%;
+            padding: 10px 12px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 0.9375em;
+            cursor: pointer;
+        }
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .checkbox-group input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            accent-color: var(--accent);
+            border-radius: 6px;
+        }
+        .checkbox-group label {
+            cursor: pointer;
+            font-size: 0.9375em;
+            color: var(--text-primary);
+            font-weight: 400;
+        }
+        .preview-row {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .preview-col { flex: 1; }
+        .preview-col .label {
+            font-size: 0.75em;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            font-weight: 600;
+        }
+        .image-preview {
+            width: 100%;
+            height: 150px;
+            background: var(--bg-tertiary);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            transition: background 0.3s ease, border-color 0.3s ease, transform 0.2s ease;
+            border: 2px dashed transparent;
+        }
+        .image-preview.drop-zone {
+            cursor: pointer;
+        }
+        .image-preview.drag-over {
+            border-color: var(--accent);
+            background: var(--bg-secondary);
+            transform: scale(1.02);
+        }
+        .image-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        .image-preview .placeholder { color: var(--text-secondary); font-size: 0.875em; text-align: center; padding: 10px; }
+        button {
+            width: 100%;
+            padding: 14px 20px;
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 14px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            letter-spacing: -0.01em;
+        }
+        button:hover { background: var(--accent-hover); transform: scale(0.98); }
+        button:active { transform: scale(0.96); }
+        button:disabled {
+            background: var(--text-secondary);
+            cursor: not-allowed;
+            transform: none;
+        }
+        .viewer-container {
+            width: 100%;
+            height: 420px;
+            background: var(--viewer-bg);
+            border-radius: 16px;
+            overflow: hidden;
+            transition: background 0.3s ease, border-color 0.3s ease, transform 0.2s ease;
+            border: 2px dashed transparent;
+            position: relative;
+        }
+        .viewer-container.drag-over {
+            border-color: var(--accent);
+            transform: scale(1.01);
+        }
+        .viewer-container canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .viewer-container img.reference-img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: none;
+        }
+        .viewer-container .viewer-btn {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background: var(--bg-elevated);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+            transition: all 0.2s ease;
+            padding: 0;
+        }
+        .viewer-container .viewer-btn::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 6px 10px;
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            font-size: 0.75em;
+            font-weight: 500;
+            border-radius: 6px;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            margin-bottom: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+        .viewer-container .viewer-btn:hover::after {
+            opacity: 1;
+        }
+        .viewer-container .viewer-btn:hover {
+            transform: scale(1.05);
+        }
+        .viewer-container .viewer-btn:active {
+            transform: scale(0.95);
+        }
+        .viewer-container .viewer-btn svg {
+            width: 20px;
+            height: 20px;
+            color: var(--text-primary);
+        }
+        .viewer-container .recenter-btn {
+            bottom: 16px;
+            right: 16px;
+        }
+        .viewer-container .fullscreen-btn {
+            bottom: 16px;
+            right: 64px;
+        }
+        .viewer-container .fullscreen-btn .icon-collapse {
+            display: none;
+        }
+        /* Fullscreen styles */
+        .viewer-container:fullscreen,
+        .viewer-container:-webkit-full-screen {
+            width: 100vw;
+            height: 100vh;
+            border-radius: 0;
+            background: var(--viewer-bg);
+        }
+        .viewer-container:fullscreen .fullscreen-btn .icon-expand,
+        .viewer-container:-webkit-full-screen .fullscreen-btn .icon-expand {
+            display: none;
+        }
+        .viewer-container:fullscreen .fullscreen-btn .icon-collapse,
+        .viewer-container:-webkit-full-screen .fullscreen-btn .icon-collapse {
+            display: block;
+        }
+        .axisWidget {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 100px;
+            height: 100px;
+            pointer-events: none;
+        }
+        .viewer-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-secondary);
+            font-size: 0.9375em;
+            text-align: center;
+            padding: 20px;
+        }
+        .progress-container {
+            margin-top: 20px;
+            display: none;
+        }
+        .progress-container.active { display: block; }
+        .progress-step {
+            display: flex;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .progress-step:last-child { border-bottom: none; }
+        .progress-step .icon {
+            width: 26px;
+            height: 26px;
+            margin-right: 14px;
+            border-radius: 50%;
+            background: var(--bg-tertiary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75em;
+            color: var(--text-secondary);
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        .progress-step.active .icon {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(0, 122, 255, 0.3);
+        }
+        .progress-step.done .icon {
+            background: var(--success);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(52, 199, 89, 0.3);
+        }
+        .progress-step .name {
+            flex: 1;
+            color: var(--text-secondary);
+            font-size: 0.9375em;
+            transition: color 0.2s ease;
+        }
+        .progress-step.active .name { color: var(--text-primary); font-weight: 500; }
+        .progress-step.done .name { color: var(--text-primary); }
+        .progress-step .time {
+            color: var(--success);
+            font-weight: 600;
+            font-size: 0.875em;
+        }
+        .total-time {
+            margin-top: 16px;
+            padding: 14px;
+            background: var(--success-bg);
+            border-radius: 12px;
+            text-align: center;
+            color: var(--success-text);
+            font-size: 0.9375em;
+            font-weight: 500;
+            display: none;
+        }
+        .total-time.active { display: block; }
+        .download-btn {
+            margin-top: 16px;
+            background: var(--bg-tertiary);
+            color: var(--accent);
+            border: none;
+            text-decoration: none;
+            display: none;
+            text-align: center;
+            padding: 14px 20px;
+            border-radius: 14px;
+            font-weight: 600;
+            font-size: 1em;
+            transition: all 0.2s ease;
+        }
+        .download-btn:hover { background: var(--bg-secondary); }
+        .download-btn.active { display: block; }
+        .format-toggle {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+            background: var(--bg-tertiary);
+            padding: 4px;
+            border-radius: 12px;
+        }
+        .format-btn {
+            flex: 1;
+            padding: 10px 16px;
+            background: transparent;
+            color: var(--text-secondary);
+            border: none;
+            border-radius: 10px;
+            font-size: 0.875em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .format-btn:hover { color: var(--text-primary); }
+        .format-btn.active {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        }
+        .advanced-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            margin-bottom: 8px;
+            background: var(--bg-tertiary);
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 0.9375em;
+            font-weight: 500;
+            color: var(--text-secondary);
+            transition: all 0.2s ease;
+        }
+        .advanced-toggle:hover {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+        .advanced-toggle.open {
+            color: var(--text-primary);
+            margin-bottom: 0;
+            border-radius: 12px 12px 0 0;
+        }
+        .advanced-toggle .chevron {
+            width: 18px;
+            height: 18px;
+            transition: transform 0.2s ease;
+        }
+        .advanced-toggle.open .chevron {
+            transform: rotate(180deg);
+        }
+        .advanced-settings {
+            display: none;
+            padding: 16px;
+            background: var(--bg-tertiary);
+            border-radius: 0 0 12px 12px;
+            margin-bottom: 20px;
+        }
+        .advanced-settings.open {
+            display: block;
+        }
+        .advanced-settings .input-group {
+            margin-bottom: 0;
+        }
+        /* A control setting that the panel's current inference mode ignores (CFG scale and the ODE
+           solver are only consumed by flow matching), dimmed rather than hidden so the recorded
+           recipe value stays readable. */
+        .setting-unused { opacity: 0.4; }
+        /* Column visibility bar: ONE ROW PER COLUMN. The checkpoint name cell absorbs every spare
+           pixel and the toggles sit in fixed-width cells pinned to the right, so they stack into
+           aligned columns under the header and the name gets the whole rest of the width. Hiding a
+           column sets .collapsed (display:none), which drops it out of the .output-row flex layout
+           so the remaining columns grow to fill the width — the point when 5 checkpoints are
+           loaded. */
+        .model-bar {
+            display: flex;
+            flex-direction: column;
+            padding: 4px 22px 10px;
+            background: var(--bg-elevated);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+        }
+        .model-bar-head,
+        .model-chip {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .model-bar-head {
+            padding: 12px 0 10px;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            user-select: none;
+            transition: color 0.2s ease;
+        }
+        .model-bar-head:hover .model-bar-title,
+        .model-bar-head:hover .chevron { color: var(--text-primary); }
+        /* Disclosure chevron sits on the LEFT of the title, not the right as in .advanced-toggle:
+           the right edge is reserved for the Show/Generate cells, and an extra trailing cell here
+           would knock the header out of alignment with the rows below. */
+        .model-bar .chevron {
+            width: 16px;
+            height: 16px;
+            flex: 0 0 auto;
+            color: var(--text-secondary);
+            transform: rotate(-90deg);
+            transition: transform 0.2s ease, color 0.2s ease;
+        }
+        .model-bar.open .chevron { transform: rotate(0deg); }
+        /* Folded: the rows and their column headings go, and the summary takes over reporting the
+           state they were showing — folding must not hide the fact that a model is excluded. */
+        .model-bar:not(.open) { padding-bottom: 4px; }
+        .model-bar:not(.open) .model-chip,
+        .model-bar:not(.open) .model-col-head { display: none; }
+        .model-bar:not(.open) .model-bar-head { border-bottom: none; }
+        .model-bar.open .model-bar-summary { display: none; }
+        .model-bar-summary {
+            flex: 0 0 auto;
+            font-size: 0.8125em;
+            font-weight: 500;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+        .model-chip {
+            padding: 9px 0;
+            border-bottom: 1px solid var(--border-color);
+            transition: opacity 0.2s ease;
+        }
+        .model-chip:last-child { border-bottom: none; }
+        .model-chip.column-hidden { opacity: 0.45; }
+        /* min-width:0 is what actually lets the name cell ellipsis instead of forcing the row
+           wider than the bar. */
+        .model-bar-title,
+        .model-chip-label {
+            flex: 1 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .model-bar-title {
+            font-size: 0.75em;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        .model-chip-label {
+            font-size: 0.875em;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+        /* Header cells and toggle cells share one width so the checkboxes line up in columns. */
+        .model-col-head,
+        .model-chip-toggle {
+            flex: 0 0 78px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .model-col-head {
+            font-size: 0.6875em;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+        .model-chip-toggle {
+            cursor: pointer;
+            user-select: none;
+        }
+        .model-chip-toggle input[type="checkbox"] {
+            width: 17px;
+            height: 17px;
+            cursor: pointer;
+            accent-color: var(--accent);
+        }
+        /* The Generate cell on the masked-input row: nothing to generate there, so the cell holds a
+           muted dash purely to keep the column alignment. */
+        .model-chip-toggle.toggle-na {
+            cursor: default;
+            color: var(--text-secondary);
+            opacity: 0.4;
+            font-size: 0.875em;
+        }
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .panel-header h2 {
+            margin-bottom: 0;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .panel-hide-btn {
+            width: 32px;
+            height: 32px;
+            flex: 0 0 auto;
+            padding: 0;
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .panel-hide-btn:hover {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            transform: none;
+        }
+        .panel-hide-btn:active { transform: scale(0.92); }
+        .panel-hide-btn svg { width: 17px; height: 17px; }
+        .panel.collapsed { display: none; }
+
+        /* ---- the SDF mesh: the mesh view and its lighting, the per-model settings ---- */
+        /* small buttons of the new controls (the page's global button style is a full-width primary button) */
+        .lighting-side button {
+            font: inherit; font-size: 0.9em; font-weight: 500; padding: 4px 10px; border-radius: 8px;
+            border: 1px solid var(--border-color); background: var(--bg-tertiary); color: var(--text-primary);
+            cursor: pointer; width: auto; display: inline-block; letter-spacing: 0; margin: 2px 4px 2px 0;
+        }
+        .lighting-side button:hover { background: var(--bg-secondary); transform: none; }
+        .lighting-side button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+        /* "Mesh lighting": folds like the Columns bar (.model-bar) and is hidden when no model has a mesh */
+        .mesh-bar.hidden { display: none; }
+        .mesh-bar-body { display: none; padding: 12px 0 4px; }
+        .mesh-bar.open .mesh-bar-body { display: block; }
+        .mesh-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 6px 0; font-size: 0.875em; }
+        .mesh-row label { color: var(--text-secondary); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+        .mesh-row select {
+            font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border-color);
+            background: var(--bg-tertiary); color: var(--text-primary);
+        }
+        .mesh-note { color: var(--text-secondary); font-size: 0.8em; line-height: 1.45; }
+        #lighting { display: none; gap: 20px; align-items: flex-start; flex-wrap: wrap; margin-top: 10px; }
+        #lighting.open { display: flex; }
+        #env-canvas { width: 512px; height: 256px; border: 1px solid var(--border-color); border-radius: 6px; cursor: crosshair; touch-action: none; display: block; }
+        .lighting-side { flex: 1; min-width: 340px; font-size: 0.875em; }
+        .lighting-side .mesh-row { margin: 4px 0 8px; }
+        .lighting-side input[type=range] { width: 140px; vertical-align: middle; }
+        .lighting-side .val { display: inline-block; min-width: 3.6em; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+        /* per-model Settings: folds like Advanced Settings; folded, the header summarises the values */
+        .settings-toggle { margin-top: 16px; gap: 12px; }
+        .settings-toggle > span:first-child { flex: 0 0 auto; }
+        .settings-summary {
+            margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            font-size: 0.85em; font-weight: 400;
+        }
+        .settings-toggle.open .settings-summary { display: none; }
+        .model-settings.advanced-settings { margin-top: 0; margin-bottom: 0; }
+        .model-settings.advanced-settings .input-group { margin-bottom: 16px; }
+        .model-settings .checkbox-group { margin-bottom: 0; }
+        .settings-section {
+            font-size: 0.75em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+            color: var(--text-secondary); margin: 18px 0 10px;
+        }
+        .settings-section:first-child { margin-top: 0; }
+        /* the SDF and PBR mesh options and their decodes */
+        .format-btn.sdf-btn.pending, .format-btn.pbr-btn.pending { color: var(--accent); }
+        /* the PBR mesh's settings: its work-in-progress note, and checkboxes whose labels hold them (the panel template
+           is cloned per model, so a label cannot name an id) */
+        .pbr-note { color: #ff9f0a; font-size: 0.8em; line-height: 1.45; margin: -2px 0 14px; }
+        .pbr-settings .checkbox-group { margin-top: 10px; }
+        .pbr-settings .checkbox-group label { display: inline-flex; align-items: center; gap: 10px; }
+        .mesh-info { color: var(--text-secondary); font-size: 0.8em; margin: 10px 2px 0; font-variant-numeric: tabular-nums; }
+        .mesh-info:empty { display: none; }
+        .mesh-progress-title {
+            font-size: 0.75em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+            color: var(--text-secondary); margin: 2px 0 6px;
+        }
+    </style>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.178.0/examples/jsm/",
+            "@sparkjsdev/spark": "https://cdn.jsdelivr.net/npm/@sparkjsdev/spark@0.1.10/dist/spark.module.js"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div class="header">
+        <h1>FLiTo</h1>
+        <div class="theme-toggle" id="themeToggle" title="Toggle theme">
+            <span class="theme-toggle-label">Theme</span>
+            <div class="theme-toggle-track"></div>
+        </div>
+    </div>
+    <p class="subtitle">Image to 3D Generation</p>
+
+    <div class="container" id="container">
+        <div class="panel">
+            <h2>Input</h2>
+
+            <div class="input-group">
+                <label>Upload Image</label>
+                <input type="file" id="imageInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+            </div>
+
+            <div class="preview-row">
+                <div class="preview-col">
+                    <div class="label">Original</div>
+                    <div class="image-preview drop-zone" id="originalPreview">
+                        <span class="placeholder">Drop image here<br>or use file picker above</span>
+                    </div>
+                </div>
+                <div class="preview-col">
+                    <div class="label">Processed</div>
+                    <div class="image-preview" id="processedPreview">
+                        <span class="placeholder">No image</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="advanced-toggle" id="advancedToggle">
+                <span>Advanced Settings</span>
+                <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+            </div>
+
+            <div class="advanced-settings" id="advancedSettings">
+                <div class="checkbox-group">
+                    <input type="checkbox" id="removeBgCheckbox" checked>
+                    <label for="removeBgCheckbox">Remove background</label>
+                </div>
+
+                <div class="input-group" title="Exponent on the background-removal alpha: >1 tightens soft edges, <1 widens them">
+                    <label for="alphaPowerSlider">Alpha power <span class="value" id="alphaPowerValue">1.00</span></label>
+                    <input type="range" id="alphaPowerSlider" min="0.25" max="4" step="0.05" value="1">
+                </div>
+
+                <div class="input-group" title="Logit scale k on the alpha, a <- sigmoid(k * logit(a)): 1 = unchanged, larger pushes the mask toward binary (threshold 0.5)">
+                    <label for="alphaSharpnessSlider">Alpha sharpness <span class="value" id="alphaSharpnessValue">1.0</span></label>
+                    <input type="range" id="alphaSharpnessSlider" min="1" max="20" step="0.5" value="1">
+                </div>
+
+                <div class="checkbox-group" title="Re-estimate edge colors so they carry no background color (slower)">
+                    <input type="checkbox" id="decontaminateCheckbox">
+                    <label for="decontaminateCheckbox">Decontaminate edge colors</label>
+                </div>
+
+                <div class="input-group" title="Fuse the mask with one from the 180-degree-rotated image to cancel the matting model's top-left bias (2x background-removal time)">
+                    <label for="rotationMaskFusionSelect">Rotation mask fusion</label>
+                    <select id="rotationMaskFusionSelect">
+                        <option value="none">None (single pass)</option>
+                        <option value="average">Average (keeps thin strands)</option>
+                        <option value="min" selected>Min (tighter edges, erodes strands)</option>
+                    </select>
+                </div>
+
+                <div class="checkbox-group">
+                    <input type="checkbox" id="cropCheckbox" checked>
+                    <label for="cropCheckbox">Crop image</label>
+                </div>
+
+                <div class="checkbox-group">
+                    <input type="checkbox" id="keepOpticalAxis" checked>
+                    <label for="keepOpticalAxis">Keep optical axis when cropping</label>
+                </div>
+            </div>
+
+            <button type="button" id="generateBtn">Generate 3D Model</button>
+        </div>
+
+        <div class="model-bar" id="modelBar">
+            <div class="model-bar-head" id="modelBarToggle" title="Show or hide the per-column controls">
+                <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+                <span class="model-bar-title">Columns</span>
+                <span class="model-bar-summary" id="modelBarSummary"></span>
+                <span class="model-col-head" title="Show or hide this column (hiding widens the rest)">Show</span>
+                <span class="model-col-head" title="Include this model in the next Generate run">Generate</span>
+            </div>
+        </div>
+
+        <div class="model-bar mesh-bar hidden" id="meshBar">
+            <div class="model-bar-head" id="meshBarToggle" title="Show or hide the mesh view and lighting">
+                <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+                <span class="model-bar-title">Mesh lighting</span>
+                <span class="model-bar-summary" id="meshBarSummary"></span>
+            </div>
+            <div class="mesh-bar-body">
+                <div class="mesh-row">
+                    <label title="How every mesh is drawn">View <select id="meshMode"></select></label>
+                    <span class="mesh-note">Applies to every viewer showing a mesh. Gaussians carry baked radiance:
+                        lighting changes meshes only.</span>
+                </div>
+                <div id="lighting">
+                    <canvas id="env-canvas"></canvas>
+                    <div class="lighting-side">
+                        <div class="mesh-row"><span class="mesh-note">Preset</span><span id="env-presets"></span></div>
+                        <div class="mesh-row">
+                            <label>Lights × <input type="range" id="env-intensity" min="0" max="4" step="0.05" value="1"> <span class="val" id="env-intensity-v"></span></label>
+                            <label>Light size <input type="range" id="env-size" min="1" max="30" step="0.5" value="4"> <span class="val" id="env-size-v"></span></label>
+                        </div>
+                        <div class="mesh-row">
+                            <label>Sky × <input type="range" id="env-skyScale" min="0" max="3" step="0.05" value="1"> <span class="val" id="env-skyScale-v"></span></label>
+                            <label>Exposure <input type="range" id="env-exposure" min="-3" max="3" step="0.1" value="0"> <span class="val" id="env-exposure-v"></span></label>
+                        </div>
+                        <div class="mesh-row">
+                            <label>Rotate <input type="range" id="env-rotate" min="-180" max="180" step="1" value="0"> <span class="val" id="env-rotate-v">0°</span></label>
+                            <button type="button" id="env-clear">Remove all lights</button>
+                            <label><input type="checkbox" id="env-background"> environment as background</label>
+                        </div>
+                        <div class="mesh-row">
+                            <button type="button" id="env-match-wb" title="Scale each mesh's light per colour channel so that, in the current view, its mean colour matches its Gaussians' (white balance and exposure)">match white balance</button>
+                            <button type="button" id="env-reset-wb" title="Remove the meshes' white-balance gains">reset</button>
+                            <span class="mesh-note" id="env-wb-v"></span>
+                        </div>
+                        <p class="mesh-note">The map is the environment seen from the object: 64 × 32 cells, LiTo's axes on the
+                            horizon, up is +Z; the square is the camera. Click a cell to add a light, click a light to remove it,
+                            drag a light to move it. Lights are angular Gaussians on a sky gradient, which light the meshes
+                            through three.js's split-sum image-based lighting. The "photo" preset
+                            replaces the sky with the input photo, its object removed: the photo faces the camera, a mirrored
+                            copy covers the back, and its brightness is normalized (Sky × scales it), so the meshes take the
+                            photo's colours, as the Gaussians do.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="output-row" id="outputPanels">
+            <div class="panel reference-panel" id="referencePanel">
+                <div class="panel-header">
+                    <h2>Masked Input</h2>
+                    <button type="button" class="panel-hide-btn" title="Hide this column">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                            <line x1="1" y1="1" x2="23" y2="23"></line>
+                        </svg>
+                    </button>
+                </div>
+                <div class="viewer-container">
+                    <img class="reference-img" id="referenceImage" alt="Masked input preview">
+                    <div class="viewer-placeholder" id="referencePlaceholder">Processed input image will appear here<br><small>for side-by-side comparison</small></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <template id="modelChipTemplate">
+        <div class="model-chip">
+            <span class="model-chip-label"></span>
+            <label class="model-chip-toggle chip-show-toggle" title="Show or hide this column (hiding widens the rest)">
+                <input type="checkbox" class="model-chip-show" checked>
+            </label>
+            <label class="model-chip-toggle chip-gen-toggle" title="Include this model in the next Generate run">
+                <input type="checkbox" class="model-chip-gen" checked>
+            </label>
+        </div>
+    </template>
+
+    <template id="outputPanelTemplate">
+        <div class="panel output-panel">
+            <div class="panel-header">
+                <h2 class="output-title">3D Output</h2>
+                <button type="button" class="panel-hide-btn" title="Hide this column">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="viewer-container">
+                <canvas></canvas>
+                <div class="viewer-placeholder">Generated 3D model will appear here<br><small>or drop a .ply/.spz/.glb file to view</small></div>
+                <button class="viewer-btn fullscreen-btn" data-tooltip="Fullscreen" style="display: none;">
+                    <svg class="icon-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 3 21 3 21 9"></polyline>
+                        <polyline points="9 21 3 21 3 15"></polyline>
+                        <line x1="21" y1="3" x2="14" y2="10"></line>
+                        <line x1="3" y1="21" x2="10" y2="14"></line>
+                    </svg>
+                    <svg class="icon-collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="4 14 10 14 10 20"></polyline>
+                        <polyline points="20 10 14 10 14 4"></polyline>
+                        <line x1="14" y1="10" x2="21" y2="3"></line>
+                        <line x1="3" y1="21" x2="10" y2="14"></line>
+                    </svg>
+                </button>
+                <button class="viewer-btn recenter-btn" data-tooltip="Reset View" style="display: none;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M3 12h3m12 0h3M12 3v3m0 12v3"></path>
+                    </svg>
+                </button>
+                <div class="axisWidget"></div>
+            </div>
+            <div class="format-toggle" style="display: none;">
+                <button type="button" class="ply-btn format-btn active">3DGS PLY</button>
+                <button type="button" class="spz-btn format-btn" title="Compress the Gaussians to SPZ (about 10x smaller)">3DGS SPZ</button>
+                <button type="button" class="sdf-btn format-btn" style="display: none;">SDF mesh</button>
+                <button type="button" class="pbr-btn format-btn" style="display: none;">PBR mesh</button>
+            </div>
+            <a class="download-link download-btn" href="#" download="model.ply">Download PLY</a>
+            <div class="mesh-info"></div>
+            <div class="advanced-toggle settings-toggle" title="Sampling and mesh settings of this model">
+                <span>Settings</span>
+                <span class="settings-summary"></span>
+                <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+            </div>
+            <div class="advanced-settings model-settings">
+                <div class="settings-section">Sampling</div>
+                <div class="input-group">
+                    <label>Sampling Steps <span class="value model-steps-value">20</span></label>
+                    <input type="range" class="model-steps-slider" min="1" max="100" value="20">
+                </div>
+                <div class="input-group model-cfg-group">
+                    <label>CFG Scale <span class="value model-cfg-value">3.0</span></label>
+                    <input type="range" class="model-cfg-slider" min="1" max="10" step="0.1" value="3.0">
+                </div>
+                <div class="input-group">
+                    <label>Inference Mode</label>
+                    <select class="model-inference-mode">
+                        <option value="flow_matching">Flow Matching</option>
+                        <option value="meanflow">Mean Flow</option>
+                    </select>
+                </div>
+                <div class="input-group model-ode-group">
+                    <label>ODE Sampling Method</label>
+                    <select class="model-ode-sampling-method">
+                        <option value="heun">Heun</option>
+                        <option value="euler">Euler</option>
+                    </select>
+                </div>
+                <div class="sdf-settings" style="display: none;">
+                    <div class="settings-section">SDF mesh</div>
+                    <div class="input-group" title="The 64^3 cells the tokenizer's mesh decoder refines to a 256^3 SDF">
+                        <label>Cells</label>
+                        <select class="sdf-cells">
+                            <option value="finetuned">Fine-tuned voxel decoder</option>
+                            <option value="original">The tokenizer's voxel decoder (the Gaussians' cells)</option>
+                        </select>
+                    </div>
+                    <div class="input-group" title="The mesh decoder's own colour channels were not trained, so each vertex takes the colour of its nearest Gaussians">
+                        <label>Colour</label>
+                        <select class="sdf-colour">
+                            <option value="gaussians">From the Gaussians</option>
+                            <option value="none">None: geometry only</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="pbr-settings" style="display: none;">
+                    <div class="settings-section">PBR mesh (work in progress)</div>
+                    <div class="pbr-note"></div>
+                    <div class="input-group" title="The 64^3 cells the O-Voxel head decodes">
+                        <label>Cells</label>
+                        <select class="pbr-cells">
+                            <option value="finetuned">Fine-tuned voxel decoder</option>
+                            <option value="original">The tokenizer's voxel decoder (the Gaussians' cells)</option>
+                        </select>
+                    </div>
+                    <div class="input-group" title="The decode is full resolution (millions of faces); a simplification keeps fewer">
+                        <label>Simplify</label>
+                        <select class="pbr-simplify">
+                            <option value="none" title="The full mesh, after filling holes: millions of faces, a GLB of 80-190 MB">None: the full mesh</option>
+                            <option value="quadric" title="Quadric decimation (fast-simplification: seconds; open3d without it: slower)">Simplification</option>
+                        </select>
+                    </div>
+                    <div class="input-group" title="Faces kept by a simplification: a target, which the simplification can stop above on the triangle soups">
+                        <label>Faces</label>
+                        <select class="pbr-faces"></select>
+                    </div>
+                    <div class="checkbox-group" title="Also decode the material latent (off: geometry only, faster)">
+                        <label><input type="checkbox" class="pbr-material" checked>Material</label>
+                    </div>
+                    <div class="checkbox-group" title="Fill holes up to about 31 voxels around, before and after simplification (as TRELLIS.2's GLB export)">
+                        <label><input type="checkbox" class="pbr-fill-holes" checked>Fill holes</label>
+                    </div>
+                </div>
+            </div>
+            <div class="progress-container">
+                <div class="progress-step" data-step="preprocess">
+                    <div class="icon">1</div>
+                    <span class="name">Preprocessing</span>
+                    <span class="time"></span>
+                </div>
+                <div class="progress-step" data-step="sampling">
+                    <div class="icon">2</div>
+                    <span class="name">Sampling</span>
+                    <span class="time"></span>
+                </div>
+                <div class="progress-step" data-step="decoding">
+                    <div class="icon">3</div>
+                    <span class="name">Decoding</span>
+                    <span class="time"></span>
+                </div>
+                <div class="progress-step" data-step="saving">
+                    <div class="icon">4</div>
+                    <span class="name">Saving PLY</span>
+                    <span class="time"></span>
+                </div>
+                <div class="progress-step" data-step="compressing">
+                    <div class="icon">5</div>
+                    <span class="name">Saving PLY</span>
+                    <span class="time"></span>
+                </div>
+            </div>
+            <div class="total-time"></div>
+            <div class="progress-container sdf-progress">
+                <div class="mesh-progress-title">SDF mesh</div>
+                <div class="progress-step" data-step="cells"><div class="icon">1</div><span class="name">Cells (voxel decoder)</span><span class="time"></span></div>
+                <div class="progress-step" data-step="network"><div class="icon">2</div><span class="name">Mesh decoder (64³ → 256³ SDF)</span><span class="time"></span></div>
+                <div class="progress-step" data-step="flexicubes"><div class="icon">3</div><span class="name">FlexiCubes</span><span class="time"></span></div>
+                <div class="progress-step" data-step="gaussians"><div class="icon">4</div><span class="name">Gaussians (for the colours)</span><span class="time"></span></div>
+                <div class="progress-step" data-step="colours"><div class="icon">5</div><span class="name">Vertex colours</span><span class="time"></span></div>
+                <div class="progress-step" data-step="glb"><div class="icon">6</div><span class="name">Normals + GLB</span><span class="time"></span></div>
+            </div>
+            <div class="total-time sdf-total-time"></div>
+            <div class="progress-container pbr-progress">
+                <div class="mesh-progress-title">PBR mesh</div>
+                <div class="progress-step" data-step="cells"><div class="icon">1</div><span class="name">Cells (voxel decoder)</span><span class="time"></span></div>
+                <div class="progress-step" data-step="head"><div class="icon">2</div><span class="name">O-Voxel head</span><span class="time"></span></div>
+                <div class="progress-step" data-step="shape"><div class="icon">3</div><span class="name">Shape decoder (64³ → 1024³)</span><span class="time"></span></div>
+                <div class="progress-step" data-step="material"><div class="icon">4</div><span class="name">Material decoder</span><span class="time"></span></div>
+                <div class="progress-step" data-step="mesh"><div class="icon">5</div><span class="name">Dual-grid mesh</span><span class="time"></span></div>
+                <div class="progress-step" data-step="simplify"><div class="icon">6</div><span class="name">Fill holes + simplify</span><span class="time"></span></div>
+                <div class="progress-step" data-step="glb"><div class="icon">7</div><span class="name">Attributes + GLB</span><span class="time"></span></div>
+            </div>
+            <div class="total-time pbr-total-time"></div>
+        </div>
+    </template>
+
+    <script>
+        // Theme management
+        const themeToggle = document.getElementById('themeToggle');
+
+        function getTheme() {
+            return localStorage.getItem('theme') || 'dark';
+        }
+
+        function setTheme(theme) {
+            if (theme === 'light') {
+                document.documentElement.setAttribute('data-theme', 'light');
+            } else {
+                document.documentElement.removeAttribute('data-theme');
+            }
+            localStorage.setItem('theme', theme);
+        }
+
+        // Initialize theme
+        setTheme(getTheme());
+
+        themeToggle.onclick = function() {
+            const currentTheme = getTheme();
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            setTheme(newTheme);
+            // Update all viewers' background color
+            panels.forEach(panel => panel.viewerApi.updateBackground());
+        };
+
+        const imageInput = document.getElementById('imageInput');
+        const originalPreview = document.getElementById('originalPreview');
+        const processedPreview = document.getElementById('processedPreview');
+        const removeBgCheckbox = document.getElementById('removeBgCheckbox');
+        const alphaPowerSlider = document.getElementById('alphaPowerSlider');
+        const alphaPowerValue = document.getElementById('alphaPowerValue');
+        const alphaSharpnessSlider = document.getElementById('alphaSharpnessSlider');
+        const alphaSharpnessValue = document.getElementById('alphaSharpnessValue');
+        const decontaminateCheckbox = document.getElementById('decontaminateCheckbox');
+        const rotationMaskFusionSelect = document.getElementById('rotationMaskFusionSelect');
+        const cropCheckbox = document.getElementById('cropCheckbox');
+        const keepOpticalAxis = document.getElementById('keepOpticalAxis');
+        const generateBtn = document.getElementById('generateBtn');
+        const advancedToggle = document.getElementById('advancedToggle');
+        const advancedSettings = document.getElementById('advancedSettings');
+        const outputPanelTemplate = document.getElementById('outputPanelTemplate');
+        const modelChipTemplate = document.getElementById('modelChipTemplate');
+        const modelBar = document.getElementById('modelBar');
+        const modelBarToggle = document.getElementById('modelBarToggle');
+        const modelBarSummary = document.getElementById('modelBarSummary');
+        const container = document.getElementById('outputPanels');
+        const referencePanel = document.getElementById('referencePanel');
+        const referenceImage = document.getElementById('referenceImage');
+        const referencePlaceholder = document.getElementById('referencePlaceholder');
+
+        let currentFile = null;
+        let currentPreprocessId = null;
+
+        // Map<model_id, panel state> - one entry per loaded checkpoint.
+        const panels = new Map();
+
+        // ---- SDF mesh ----
+        // /models' "sdf_mesh": the cell sources and colour options with their defaults, the backends; null when the
+        // server has SDF meshes off. A model offers "SDF mesh" when its entry names a mesh decoder.
+        let sdfInfo = null;
+        // /models' "pbr_mesh": the work-in-progress note, the head, the backend, the cell sources, the face budgets and
+        // the defaults; null unless the server runs with --enable_pbr_mesh. A model offers "PBR mesh" when its entry is
+        // available (the head reads its tokens). PBR mesh is work in progress: at regions with complex geometry it
+        // usually produces triangle soups.
+        let pbrInfo = null;
+        // /models' "first_splat_format" (--first_splat_format): 'ply' shows each result as a PLY and compresses the
+        // SPZ when "3DGS SPZ" is pressed; 'spz' compresses first, for a browser on a slow link (about 11x smaller).
+        let firstSplatFormat = 'ply';
+        const meshBar = document.getElementById('meshBar');
+        const meshBarToggle = document.getElementById('meshBarToggle');
+        let generatingOnAppleGpu = false;  // a generation runs on the server Mac's own GPU
+        let appleGpuDecodes = 0;  // mesh decodes in flight on the server Mac's own GPU
+
+        // The masked-input column. Not a model, but it occupies a column in the same flex row, so
+        // it gets a Show chip too — with 5 checkpoints loaded it is one of 6 columns competing for
+        // width, and it is often the first one you want out of the way.
+        const referenceColumn = {
+            root: referencePanel,
+            viewerApi: null,
+            hideBtn: referencePanel.querySelector('.panel-hide-btn'),
+        };
+
+        // Every column in the output row, in display order, so the folded bar can summarise them.
+        const allColumns = [];
+
+        // The Columns bar folds like Advanced Settings, and starts folded — it is reference state
+        // you set once, not something worth 6 rows of vertical space on every load. The choice is
+        // remembered because, unlike Advanced Settings, this bar is touched every session.
+        const COLUMN_BAR_OPEN_KEY = 'columnBarOpen';
+
+        function setColumnBarOpen(open) {
+            modelBar.classList.toggle('open', open);
+            localStorage.setItem(COLUMN_BAR_OPEN_KEY, open ? '1' : '0');
+        }
+
+        // Folded, the header is all you can see — so it has to report anything non-default, or a
+        // model silently excluded from Generate becomes invisible.
+        function updateColumnBarSummary() {
+            const shown = allColumns.filter(c => c.visible).length;
+            const models = allColumns.filter(c => c.isModel);
+            const generating = models.filter(c => c.generate).length;
+            modelBarSummary.textContent =
+                shown + '/' + allColumns.length + ' shown  ·  ' +
+                generating + '/' + models.length + ' generating';
+        }
+
+        modelBarToggle.onclick = function() { setColumnBarOpen(!modelBar.classList.contains('open')); };
+        setColumnBarOpen(localStorage.getItem(COLUMN_BAR_OPEN_KEY) === '1');
+
+        // Collapse or restore one output column. `.collapsed` is display:none, so the column drops
+        // out of the .output-row flex layout entirely and the remaining panels grow to fill the
+        // freed width — no explicit resizing needed. The panel keeps its DOM (and its loaded splat),
+        // so revealing it shows exactly what was there before.
+        function setColumnVisible(column, visible) {
+            column.visible = visible;
+            column.root.classList.toggle('collapsed', !visible);
+            if (column.showCheckbox) column.showCheckbox.checked = visible;
+            if (column.chip) column.chip.classList.toggle('column-hidden', !visible);
+            // A collapsed container reports 0x0, so its viewer stops rendering while hidden and
+            // re-syncs its renderer size on reveal.
+            if (column.viewerApi) column.viewerApi.setVisible(visible);
+            updateColumnBarSummary();
+        }
+
+        // One row per column, with two INDEPENDENT toggles:
+        //   Show     - collapses/restores the column (pure layout).
+        //   Generate - whether this checkpoint is sent to /generate-stream at all.
+        // Independent on purpose: you can hide a slow model's column and still let it run, or keep a
+        // finished result on screen while excluding it from the next run. The reference column has
+        // no Generate toggle.
+        function buildColumnChip(label, column, withGenerate, tooltip) {
+            const chip = modelChipTemplate.content.firstElementChild.cloneNode(true);
+            const labelEl = chip.querySelector('.model-chip-label');
+            labelEl.textContent = label;
+            labelEl.title = tooltip || label;
+
+            column.chip = chip;
+            column.visible = true;
+            column.isModel = withGenerate;
+            column.showCheckbox = chip.querySelector('.model-chip-show');
+            column.showCheckbox.onchange = function() { setColumnVisible(column, this.checked); };
+
+            if (withGenerate) {
+                column.generate = true;
+                column.genCheckbox = chip.querySelector('.model-chip-gen');
+                column.genCheckbox.onchange = function() {
+                    column.generate = this.checked;
+                    updateColumnBarSummary();
+                };
+            } else {
+                // Keep the cell (as a muted dash) rather than removing it, so the Show checkboxes
+                // stay aligned in one column across every row.
+                const genToggle = chip.querySelector('.chip-gen-toggle');
+                genToggle.classList.add('toggle-na');
+                genToggle.title = 'This column has nothing to generate';
+                genToggle.textContent = '–';
+            }
+
+            if (column.hideBtn) {
+                column.hideBtn.onclick = function() {
+                    setColumnVisible(column, false);
+                    // The panel just vanished and the only way back is this bar, which is folded by
+                    // default — so unfold it rather than leaving the action look irreversible.
+                    setColumnBarOpen(true);
+                };
+            }
+            modelBar.appendChild(chip);
+            allColumns.push(column);
+            updateColumnBarSummary();
+        }
+
+        // Build one output panel (sampling settings + progress + viewer + download) for a
+        // model and wire up its viewer instance + format toggle + PLY/SPZ drag-drop. Sampling
+        // steps/CFG scale/inference mode are per-panel (not shared) since different checkpoints
+        // commonly need different settings; each panel is seeded with that model's auto-detected
+        // defaults.
+        function buildPanel(modelId, title, modelDefaults) {
+            const node = outputPanelTemplate.content.firstElementChild.cloneNode(true);
+            node.dataset.modelId = modelId;
+            node.querySelector('.output-title').textContent = title;
+            container.appendChild(node);
+
+            const panel = {
+                root: node,
+                viewerApi: window.createViewerForPanel(node),
+                currentResult: null,
+                // Column state, mirrored by this panel's chip in the Columns bar. Defaulted here
+                // rather than in buildColumnChip so a panel is visible and generating from the
+                // moment it exists — a failure to wire its chip must not silently drop it from
+                // every subsequent Generate.
+                visible: true,
+                generate: true,
+                // Samples on the server Mac's own GPU, which a browser on that Mac shares -- see
+                // generateBtn.onclick. False for a remote CUDA server.
+                runsOnAppleGpu: modelDefaults.runs_on_apple_gpu === true,
+                hideBtn: node.querySelector('.panel-hide-btn'),
+                titleEl: node.querySelector('.output-title'),
+                stepsSlider: node.querySelector('.model-steps-slider'),
+                stepsValue: node.querySelector('.model-steps-value'),
+                cfgSlider: node.querySelector('.model-cfg-slider'),
+                cfgValue: node.querySelector('.model-cfg-value'),
+                cfgGroup: node.querySelector('.model-cfg-group'),
+                odeGroup: node.querySelector('.model-ode-group'),
+                inferenceModeSelect: node.querySelector('.model-inference-mode'),
+                odeSamplingMethodSelect: node.querySelector('.model-ode-sampling-method'),
+                progressContainer: node.querySelector('.progress-container'),
+                totalTimeEl: node.querySelector('.total-time'),
+                viewerContainer: node.querySelector('.viewer-container'),
+                downloadLink: node.querySelector('.download-link'),
+                formatToggle: node.querySelector('.format-toggle'),
+                spzBtn: node.querySelector('.spz-btn'),
+                plyBtn: node.querySelector('.ply-btn'),
+                meshInfo: node.querySelector('.mesh-info'),
+                settingsToggle: node.querySelector('.settings-toggle'),
+                settingsBox: node.querySelector('.model-settings'),
+                settingsSummary: node.querySelector('.settings-summary'),
+                resultId: null,  // the last generation's tokens, which the mesh decodes read
+                format: 'ply',  // what the viewer shows: 'ply' | 'spz' | 'sdf' | 'pbr'
+                splatFormat: null,  // the splat file loaded in the viewer: 'ply' | 'spz'
+                spzPending: false,  // a PLY -> SPZ compression in flight (`compressSpz`)
+                // ---- SDF mesh: the tokenizer's FlexiCubes mesh ----
+                sdfBtn: node.querySelector('.sdf-btn'),
+                sdfProgress: node.querySelector('.sdf-progress'),
+                sdfTotalTimeEl: node.querySelector('.sdf-total-time'),
+                sdfSettings: node.querySelector('.sdf-settings'),
+                sdfCells: node.querySelector('.sdf-cells'),
+                sdfColour: node.querySelector('.sdf-colour'),
+                // this model's mesh decoder and the cells its tokens can use, or why it has none
+                sdfMesh: modelDefaults.sdf_mesh || { decoder_id: null, cell_sources: [] },
+                sdf: null,  // the decoded SDF mesh: {key, decodeKey, url, filename, size, info, infoTitle}
+                sdfAbort: null,  // AbortController of the decode in flight
+                sdfDecodingKey: null,  // the settings that decode is for
+                wantSdf: false,  // show the mesh when its decode ends
+                // ---- PBR mesh (work in progress; --enable_pbr_mesh): the O-Voxel head + TRELLIS.2's decoders ----
+                pbrBtn: node.querySelector('.pbr-btn'),
+                pbrProgress: node.querySelector('.pbr-progress'),
+                pbrTotalTimeEl: node.querySelector('.pbr-total-time'),
+                pbrSettings: node.querySelector('.pbr-settings'),
+                pbrNote: node.querySelector('.pbr-note'),
+                pbrCells: node.querySelector('.pbr-cells'),
+                pbrSimplify: node.querySelector('.pbr-simplify'),
+                pbrFaces: node.querySelector('.pbr-faces'),
+                pbrMaterial: node.querySelector('.pbr-material'),
+                pbrFillHoles: node.querySelector('.pbr-fill-holes'),
+                // whether the head reads this model's tokens (else why not), and the cells they can use
+                pbrMesh: modelDefaults.pbr_mesh || { available: false, reason: null, cell_sources: [] },
+                pbr: null,  // the decoded PBR mesh: {key, decodeKey, url, filename, size, info, infoTitle}
+                pbrAbort: null,  // AbortController of the decode in flight
+                pbrDecodingKey: null,  // the settings that decode is for
+                wantPbr: false,  // show the mesh when its decode ends
+            };
+
+            panel.stepsSlider.value = modelDefaults.default_sampling_steps;
+            panel.stepsValue.textContent = modelDefaults.default_sampling_steps;
+            // The menu offers the EMA samplers only. A plain checkpoint whose own mode is another one (e.g.
+            // `meanflow_noema`) gets that mode as an extra entry, so it still runs as before.
+            const defaultMode = modelDefaults.default_inference_mode;
+            if (![...panel.inferenceModeSelect.options].some(o => o.value === defaultMode)) {
+                panel.inferenceModeSelect.add(new Option(defaultMode, defaultMode));
+            }
+            panel.inferenceModeSelect.value = defaultMode;
+            // Per-checkpoint solver: a LiToDiTMultiTrainer checkpoint's --multi_sampler recipe (or a
+            // plain checkpoint's mode) can call for a different ODE solver than the panel default.
+            if (modelDefaults.default_ode_sampling_method) {
+                panel.odeSamplingMethodSelect.value = modelDefaults.default_ode_sampling_method;
+            }
+            // Per-checkpoint guidance: the right CFG scale is a property of how the checkpoint was
+            // trained (and is recorded in a multi-trainer sampler recipe), so it cannot be shared
+            // across panels the way a single global slider was.
+            const cfgDefault = parseFloat(modelDefaults.default_cfg_scale);
+            panel.cfgSlider.value = cfgDefault;
+            panel.cfgValue.textContent = cfgDefault.toFixed(1);
+
+            panel.stepsSlider.oninput = function() { panel.stepsValue.textContent = this.value; };
+            panel.cfgSlider.oninput = function() { panel.cfgValue.textContent = parseFloat(this.value).toFixed(1); };
+
+            // Only flow matching consumes the CFG scale and the ODE solver — the meanflow calls take
+            // neither. Dim them so a panel can't quietly imply a knob is doing something.
+            function refreshUnusedSettings() {
+                const isFlowMatching = panel.inferenceModeSelect.value === 'flow_matching';
+                panel.cfgGroup.classList.toggle('setting-unused', !isFlowMatching);
+                panel.odeGroup.classList.toggle('setting-unused', !isFlowMatching);
+            }
+            panel.inferenceModeSelect.onchange = function() {
+                refreshUnusedSettings();
+                updateSettingsSummary(panel);
+            };
+            refreshUnusedSettings();
+            setupSettings(panel);
+
+            panel.spzBtn.onclick = function() {
+                if (!panel.currentResult) return;
+                if (panel.currentResult.has_spz) showFormat(panel, 'spz');
+                else compressSpz(panel);
+            };
+
+            panel.plyBtn.onclick = function() {
+                if (!panel.currentResult || !panel.currentResult.ply_url) return;
+                showFormat(panel, 'ply');
+            };
+
+            panel.sdfBtn.onclick = function() { onSdfButton(panel); };
+            panel.pbrBtn.onclick = function() { onPbrButton(panel); };
+
+            if (firstSplatFormat === 'spz') {
+                // generation compresses the SPZ first, then saves the PLY: the SPZ tab leads and both saves show
+                panel.formatToggle.insertBefore(panel.spzBtn, panel.plyBtn);
+                panel.spzBtn.title = '';
+                panel.progressContainer.querySelector('[data-step="saving"] .name').textContent = 'Saving SPZ';
+            } else {
+                panel.progressContainer.querySelector('[data-step="compressing"]').remove();  // one save: the PLY
+            }
+
+            setupViewerDropZone(panel);
+            return panel;
+        }
+
+        // ---- SDF mesh: the tokenizer's own FlexiCubes mesh -------------------------------------------------------------
+        function fmtCount(n) {
+            if (n === null || n === undefined) return '?';
+            if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M';
+            if (n >= 1e3) return Math.round(n / 1e3) + 'K';
+            return String(n);
+        }
+
+        // The folded Settings menu: the sampling controls, the SDF mesh settings when this model has a mesh decoder, and
+        // the PBR mesh settings when the server makes PBR meshes of its tokens.
+        function setupSettings(panel) {
+            panel.settingsToggle.onclick = function() {
+                panel.settingsToggle.classList.toggle('open');
+                panel.settingsBox.classList.toggle('open');
+            };
+            const sdf = sdfSupported(panel);
+            panel.sdfSettings.style.display = sdf ? '' : 'none';
+            panel.sdfBtn.style.display = sdf ? '' : 'none';
+            if (sdf) {
+                // the cells this model's tokens can use (the fine-tuned voxel decoder reads one tokenizer's), first the default
+                const sources = panel.sdfMesh.cell_sources || sdfInfo.cell_sources;
+                [...panel.sdfCells.options].forEach(o => { o.disabled = !sources.includes(o.value); });
+                panel.sdfCells.value = sources[0];
+                panel.sdfColour.value = sdfInfo.colour;
+            }
+            const pbr = pbrSupported(panel);
+            panel.pbrSettings.style.display = pbr ? '' : 'none';
+            panel.pbrBtn.style.display = pbr ? '' : 'none';
+            if (pbr) {
+                panel.pbrNote.textContent = pbrInfo.note;
+                // the cells this model's tokens can use (the fine-tuned voxel decoder reads one tokenizer's), first the default
+                const sources = panel.pbrMesh.cell_sources;
+                [...panel.pbrCells.options].forEach(o => { o.disabled = !sources.includes(o.value); });
+                panel.pbrCells.value = sources[0];
+                panel.pbrSimplify.value = pbrInfo.simplify;
+                pbrInfo.face_options.forEach(n => {
+                    const option = document.createElement('option');
+                    option.value = String(n);
+                    option.textContent = n >= 1e6 ? (n / 1e6) + 'M' : Math.round(n / 1e3) + 'K';
+                    panel.pbrFaces.appendChild(option);
+                });
+                panel.pbrFillHoles.checked = pbrInfo.fill_holes;
+            }
+            [panel.stepsSlider, panel.cfgSlider, panel.odeSamplingMethodSelect, panel.sdfCells, panel.sdfColour,
+             panel.pbrCells, panel.pbrSimplify, panel.pbrFaces, panel.pbrMaterial, panel.pbrFillHoles].forEach(el => {
+                ['input', 'change'].forEach(type => el.addEventListener(type, () => updateSettingsSummary(panel)));
+            });
+            updateSettingsSummary(panel);
+        }
+
+        // Folded, the header reports the values the menu holds.
+        function updateSettingsSummary(panel) {
+            const selected = select => select.options[select.selectedIndex].text;
+            let text = selected(panel.inferenceModeSelect) + ' · ' + panel.stepsSlider.value + ' steps';
+            if (panel.inferenceModeSelect.value === 'flow_matching') {
+                text += ' · CFG ' + parseFloat(panel.cfgSlider.value).toFixed(1) + ' · ' + selected(panel.odeSamplingMethodSelect);
+            }
+            if (sdfSupported(panel)) {
+                text += ' · SDF: ' + (panel.sdfCells.value === 'finetuned' ? 'fine-tuned cells' : 'original cells') +
+                    (panel.sdfColour.value === 'none' ? ', geometry only' : '');
+            }
+            if (pbrSupported(panel)) {
+                text += ' · PBR: ' + (panel.pbrCells.value === 'finetuned' ? 'fine-tuned cells' : 'original cells') + ', ' +
+                    (panel.pbrSimplify.value === 'none' ? 'full' : selected(panel.pbrFaces) + ' faces') +
+                    (panel.pbrMaterial.checked ? '' : ', geometry only');
+            }
+            panel.pbrFaces.disabled = panel.pbrSimplify.value === 'none';  // the full mesh has no face budget
+            panel.settingsSummary.textContent = text;
+            updateSdfButton(panel);
+            updatePbrButton(panel);
+        }
+
+        // Skip redraws while the server Mac's own GPU samples or decodes (see animate()). A remote CUDA server doesn't
+        // compete with this page.
+        function refreshViewerPause() {
+            window.pauseViewerRendering = generatingOnAppleGpu || appleGpuDecodes > 0;
+        }
+
+        function setDownload(panel, url, filename, kind, size) {
+            panel.downloadLink.href = url;
+            panel.downloadLink.download = filename;
+            panel.downloadLink.textContent = 'Download ' + kind + ' (' + size + ')';
+        }
+
+        // "3DGS SPZ": generation writes only the PLY, so the result shows without waiting for SPZ compression (about
+        // 1 s). The server compresses the PLY on the first press and keeps the SPZ; then the viewer loads it.
+        async function compressSpz(panel) {
+            const r = panel.currentResult;
+            if (!r || !r.ply_filename || panel.spzPending) return;
+            panel.spzPending = true;
+            panel.spzBtn.textContent = '3DGS SPZ (compressing…)';
+            panel.spzBtn.disabled = true;
+            try {
+                const form = new FormData();
+                form.append('ply_filename', r.ply_filename);
+                const response = await fetch('./compress-spz', { method: 'POST', body: form });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.detail || response.statusText);
+                if (panel.currentResult !== r) return;  // a newer generation replaced this result
+                Object.assign(r, {has_spz: true, spz_url: data.spz_url, spz_filename: data.spz_filename,
+                                  spz_size: data.spz_size, spz_size_bytes: data.spz_size_bytes});
+                panel.spzBtn.textContent = '3DGS SPZ (' + data.spz_size + ')';
+                showFormat(panel, 'spz');
+            } catch (error) {
+                console.warn('SPZ compression failed:', error);
+                if (panel.currentResult === r) panel.spzBtn.textContent = '3DGS SPZ (failed; press to retry)';
+            } finally {
+                if (panel.currentResult === r) panel.spzBtn.disabled = false;
+                panel.spzPending = false;
+            }
+        }
+
+        // What the viewer shows, with the download link and info for it: 'ply', 'spz', 'sdf' or 'pbr'.
+        function showFormat(panel, format) {
+            panel.format = format;
+            panel.spzBtn.classList.toggle('active', format === 'spz');
+            panel.plyBtn.classList.toggle('active', format === 'ply');
+            panel.sdfBtn.classList.toggle('active', format === 'sdf');
+            panel.pbrBtn.classList.toggle('active', format === 'pbr');
+            const shown = format === 'sdf' ? panel.sdf : format === 'pbr' ? panel.pbr : null;
+            panel.meshInfo.textContent = shown ? shown.info : '';
+            panel.meshInfo.title = shown ? shown.infoTitle : '';
+            if (shown) {
+                // the other mesh's decode in flight no longer switches the view
+                if (format === 'sdf') panel.wantPbr = false;
+                else panel.wantSdf = false;
+                panel.viewerApi.showRepresentation(format);
+                setDownload(panel, shown.url, shown.filename, 'GLB', shown.size);
+                return;
+            }
+            panel.wantSdf = false;  // the Gaussians were picked: a decode in flight no longer switches the view
+            panel.wantPbr = false;
+            const r = panel.currentResult;
+            if (panel.splatFormat === format) {
+                panel.viewerApi.showRepresentation('splat');  // still loaded
+            } else {
+                updateViewer(panel, format === 'spz' ? r.spz_url : r.ply_url, format);
+                panel.splatFormat = format;
+            }
+            if (format === 'spz') setDownload(panel, r.spz_url, r.spz_filename, 'SPZ', r.spz_size);
+            else setDownload(panel, r.ply_url, r.ply_filename, 'PLY', r.ply_size);
+        }
+
+        const SDF_STEPS = ['cells', 'network', 'flexicubes', 'gaussians', 'colours', 'glb'];  // the server's DECODE_STEPS
+        const SDF_DECODE_STEPS = ['cells', 'network', 'flexicubes'];  // what the server keeps per tokens and cells
+
+        function sdfSupported(panel) { return sdfInfo !== null && panel.sdfMesh.decoder_id !== null; }
+
+        // What the server decodes from the tokens and keeps; the colours are redone from it per request.
+        function sdfDecodeKey(panel) { return [panel.resultId, panel.sdfCells.value].join('|'); }
+
+        function sdfSettingsKey(panel) { return [sdfDecodeKey(panel), panel.sdfColour.value].join('|'); }
+
+        // The "SDF mesh" label says what a press does: show the decoded mesh, or decode one.
+        function updateSdfButton(panel) {
+            const button = panel.sdfBtn;
+            button.classList.toggle('pending', panel.sdfAbort !== null);
+            if (panel.sdfAbort) {
+                button.textContent = 'SDF meshing…';
+                button.title = 'Decoding. It shows here when done, unless another format is picked meanwhile.';
+            } else if (!panel.sdf) {
+                button.textContent = 'SDF mesh';
+                button.title = 'Decode this model\'s tokens with its tokenizer\'s FlexiCubes mesh decoder';
+            } else if (panel.sdf.key === sdfSettingsKey(panel)) {
+                button.textContent = 'SDF mesh (' + panel.sdf.size + ')';
+                button.title = 'Show the decoded SDF mesh';
+            } else {
+                button.textContent = 'SDF mesh ↻';
+                button.title = panel.sdf.decodeKey === sdfDecodeKey(panel)
+                    ? 'Colour changed: press to redo the colours from the mesh the server keeps (seconds)'
+                    : 'Cells changed: press to decode again from the tokens';
+            }
+        }
+
+        function resetSdfProgress(panel) {
+            SDF_STEPS.forEach((step, i) => {
+                const el = panel.sdfProgress.querySelector('[data-step="' + step + '"]');
+                el.className = 'progress-step';
+                el.querySelector('.icon').textContent = String(i + 1);
+                el.querySelector('.time').textContent = '';
+            });
+            panel.sdfProgress.className = 'progress-container sdf-progress';
+            panel.sdfTotalTimeEl.className = 'total-time sdf-total-time';
+        }
+
+        // Forget this panel's SDF mesh (new tokens, or a dropped file); a decode in flight is abandoned.
+        function forgetSdf(panel) {
+            if (panel.sdfAbort) panel.sdfAbort.abort();
+            panel.sdfAbort = null;
+            panel.viewerApi.clearMesh('sdf');
+            panel.sdf = null;
+            panel.wantSdf = false;
+            if (panel.format === 'sdf') {
+                panel.meshInfo.textContent = '';
+                panel.meshInfo.title = '';
+            }
+            panel.sdfBtn.classList.remove('active');
+            resetSdfProgress(panel);
+            updateSdfButton(panel);
+        }
+
+        // "SDF mesh": show the decoded mesh, or decode it first.
+        function onSdfButton(panel) {
+            if (!panel.resultId) return;
+            const key = sdfSettingsKey(panel);
+            if (panel.sdf && panel.sdf.key === key) {
+                showFormat(panel, 'sdf');
+                return;
+            }
+            panel.wantSdf = true;  // show it when ready, unless another format is picked meanwhile
+            panel.wantPbr = false;
+            if (panel.sdfAbort && panel.sdfDecodingKey === key) return;
+            decodeSdf(panel, key);
+        }
+
+        async function decodeSdf(panel, key) {
+            if (panel.sdfAbort) {  // the settings changed mid-decode: the newer request wins
+                panel.sdfAbort.abort();
+                panel.viewerApi.cancelMeshLoad('sdf');
+            }
+            const abort = new AbortController();
+            const current = () => panel.sdfAbort === abort;
+            const decodeKey = sdfDecodeKey(panel);
+            panel.sdfAbort = abort;
+            panel.sdfDecodingKey = key;
+            updateSdfButton(panel);
+            resetSdfProgress(panel);
+            panel.sdfProgress.className = 'progress-container sdf-progress active';
+
+            const formData = new FormData();
+            formData.append('result_id', panel.resultId);
+            formData.append('model_id', panel.root.dataset.modelId);
+            formData.append('cells', panel.sdfCells.value);
+            formData.append('colour', panel.sdfColour.value);
+
+            const onAppleGpu = sdfInfo.runs_on_apple_gpu === true;
+            if (onAppleGpu) { appleGpuDecodes += 1; refreshViewerPause(); }
+            try {
+                const response = await fetch('./decode-sdf-mesh-stream', { method: 'POST', body: formData, signal: abort.signal });
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                while (true) {
+                    const {value, done} = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, {stream: true});
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop();
+                    for (const line of lines) {
+                        if (!line.startsWith('data: ') || !current()) continue;
+                        const data = JSON.parse(line.slice(6));
+                        if (data.type === 'progress') {
+                            const el = panel.sdfProgress.querySelector('[data-step="' + data.step + '"]');
+                            if (data.progress === 0) {
+                                el.className = 'progress-step active';
+                            } else if (data.progress === 100) {
+                                el.className = 'progress-step done';
+                                el.querySelector('.icon').textContent = '✓';
+                                if (data.time !== undefined) el.querySelector('.time').textContent = data.time.toFixed(2) + 's';
+                            }
+                        } else if (data.type === 'complete') {
+                            const loaded = await panel.viewerApi.loadMeshFromUrl(new URL(data.glb_url, window.location.href).href, 'sdf');
+                            if (!current()) continue;
+                            if (!loaded) {
+                                panel.meshInfo.textContent = 'SDF mesh: the GLB did not load (see the console)';
+                                continue;
+                            }
+                            const st = data.stats;
+                            // per step: the server reused it ("stored"), or the request did not need it ("skipped")
+                            const skipped = st.colour === 'none' ? ['gaussians', 'colours'] : [];
+                            SDF_STEPS.forEach(step => {
+                                const time = panel.sdfProgress.querySelector('[data-step="' + step + '"] .time');
+                                const stored = data.glb_reused || (st.cached && (SDF_DECODE_STEPS.includes(step) ||
+                                    (step === 'gaussians' && st.colour === 'gaussians' && data.timings[step] === 0)));
+                                if (stored) time.textContent = 'stored';
+                                else if (skipped.includes(step)) time.textContent = 'skipped';
+                            });
+                            panel.sdf = {
+                                key,
+                                decodeKey,
+                                url: data.glb_url,
+                                filename: data.glb_filename,
+                                size: data.glb_size,
+                                // the decode chain: 64^3 cells -> 256^3 voxels -> FlexiCubes mesh
+                                info: fmtCount(st.num_cells) + ' cells → ' + fmtCount(st.num_voxels) + ' voxels → ' +
+                                    fmtCount(st.num_faces) + ' faces · FlexiCubes 256³' + (st.colour === 'none' ? ' · geometry only' : '') +
+                                    (data.glb_reused ? ' · stored GLB' : st.cached ? ' · from the stored mesh' : ''),
+                                infoTitle: 'The full FlexiCubes mesh' + (st.colour === 'gaussians' ? ', coloured from the Gaussians' : '') +
+                                    '; smooth-shaded by its vertex normals',
+                            };
+                            panel.sdfTotalTimeEl.innerHTML = '<strong>SDF mesh:</strong> ' + data.total_time.toFixed(2) + 's · ' +
+                                st.backend + ' · FlexiCubes ' + st.flexicubes;
+                            panel.sdfTotalTimeEl.className = 'total-time sdf-total-time active';
+                            if (panel.wantSdf || panel.format === 'sdf') showFormat(panel, 'sdf');
+                        } else if (data.type === 'error') {
+                            panel.meshInfo.textContent = 'SDF mesh error: ' + data.message;
+                        }
+                    }
+                }
+            } catch (error) {
+                if (!abort.signal.aborted) {
+                    console.error('decode-sdf-mesh-stream:', error);
+                    panel.meshInfo.textContent = 'SDF mesh error: ' + error.message;
+                }
+            } finally {
+                if (onAppleGpu) { appleGpuDecodes -= 1; refreshViewerPause(); }
+                if (current()) {
+                    panel.sdfAbort = null;
+                    panel.sdfDecodingKey = null;
+                    panel.wantSdf = false;
+                    updateSdfButton(panel);
+                }
+            }
+        }
+
+        // ---- PBR mesh (work in progress; --enable_pbr_mesh): the O-Voxel head + TRELLIS.2's shape and material decoders
+        const PBR_STEPS = ['cells', 'head', 'shape', 'material', 'mesh', 'simplify', 'glb'];  // the server's DECODE_STEPS
+        const PBR_DECODE_STEPS = ['cells', 'head', 'shape', 'material', 'mesh'];  // what it keeps per tokens and cells
+
+        function pbrSupported(panel) { return pbrInfo !== null && panel.pbrMesh.available === true; }
+
+        // What the server decodes from the tokens and keeps; the hole filling and simplification are redone from it.
+        function pbrDecodeKey(panel) { return [panel.resultId, panel.pbrCells.value, panel.pbrMaterial.checked].join('|'); }
+
+        function pbrSettingsKey(panel) {
+            const simplify = panel.pbrSimplify.value;
+            return [pbrDecodeKey(panel), simplify, simplify === 'none' ? 0 : panel.pbrFaces.value,
+                panel.pbrFillHoles.checked].join('|');
+        }
+
+        // The "PBR mesh" label says what a press does: show the decoded mesh, or decode one. Its tooltip ends with the
+        // work-in-progress note.
+        function updatePbrButton(panel) {
+            const button = panel.pbrBtn;
+            button.classList.toggle('pending', panel.pbrAbort !== null);
+            let title;
+            if (panel.pbrAbort) {
+                button.textContent = 'PBR meshing…';
+                title = 'Decoding. It shows here when done, unless another format is picked meanwhile.';
+            } else if (!panel.pbr) {
+                button.textContent = 'PBR mesh';
+                title = 'Decode this model\'s tokens into a PBR mesh (O-Voxel head + TRELLIS.2\'s decoders)';
+            } else if (panel.pbr.key === pbrSettingsKey(panel)) {
+                button.textContent = 'PBR mesh (' + panel.pbr.size + ')';
+                title = 'Show the decoded PBR mesh';
+            } else {
+                button.textContent = 'PBR mesh ↻';
+                title = panel.pbr.decodeKey === pbrDecodeKey(panel)
+                    ? 'Simplify, Faces or Fill holes changed: press to redo them from the decode the server keeps (seconds)'
+                    : 'Cells or Material changed: press to decode again from the tokens';
+            }
+            button.title = pbrInfo ? title + '\n\n' + pbrInfo.note : title;
+        }
+
+        function resetPbrProgress(panel) {
+            PBR_STEPS.forEach((step, i) => {
+                const el = panel.pbrProgress.querySelector('[data-step="' + step + '"]');
+                el.className = 'progress-step';
+                el.querySelector('.icon').textContent = String(i + 1);
+                el.querySelector('.time').textContent = '';
+            });
+            panel.pbrProgress.className = 'progress-container pbr-progress';
+            panel.pbrTotalTimeEl.className = 'total-time pbr-total-time';
+        }
+
+        // Forget this panel's PBR mesh (new tokens, or a dropped file); a decode in flight is abandoned.
+        function forgetPbr(panel) {
+            if (panel.pbrAbort) panel.pbrAbort.abort();
+            panel.pbrAbort = null;
+            panel.viewerApi.clearMesh('pbr');
+            panel.pbr = null;
+            panel.wantPbr = false;
+            if (panel.format === 'pbr') {
+                panel.meshInfo.textContent = '';
+                panel.meshInfo.title = '';
+            }
+            panel.pbrBtn.classList.remove('active');
+            resetPbrProgress(panel);
+            updatePbrButton(panel);
+        }
+
+        // "PBR mesh": show the decoded mesh, or decode it first.
+        function onPbrButton(panel) {
+            if (!panel.resultId) return;
+            const key = pbrSettingsKey(panel);
+            if (panel.pbr && panel.pbr.key === key) {
+                showFormat(panel, 'pbr');
+                return;
+            }
+            panel.wantPbr = true;  // show it when ready, unless another format is picked meanwhile
+            panel.wantSdf = false;
+            if (panel.pbrAbort && panel.pbrDecodingKey === key) return;
+            decodePbr(panel, key);
+        }
+
+        async function decodePbr(panel, key) {
+            if (panel.pbrAbort) {  // the settings changed mid-decode: the newer request wins
+                panel.pbrAbort.abort();
+                panel.viewerApi.cancelMeshLoad('pbr');
+            }
+            const abort = new AbortController();
+            const current = () => panel.pbrAbort === abort;
+            const decodeKey = pbrDecodeKey(panel);
+            panel.pbrAbort = abort;
+            panel.pbrDecodingKey = key;
+            updatePbrButton(panel);
+            resetPbrProgress(panel);
+            panel.pbrProgress.className = 'progress-container pbr-progress active';
+
+            const formData = new FormData();
+            formData.append('result_id', panel.resultId);
+            formData.append('model_id', panel.root.dataset.modelId);
+            formData.append('cells', panel.pbrCells.value);
+            formData.append('simplify', panel.pbrSimplify.value);
+            formData.append('num_faces', panel.pbrFaces.value);
+            formData.append('with_material', panel.pbrMaterial.checked ? 'true' : 'false');
+            formData.append('fill_holes', panel.pbrFillHoles.checked ? 'true' : 'false');
+
+            const onAppleGpu = pbrInfo.runs_on_apple_gpu === true;
+            if (onAppleGpu) { appleGpuDecodes += 1; refreshViewerPause(); }
+            try {
+                const response = await fetch('./decode-pbr-mesh-stream', { method: 'POST', body: formData, signal: abort.signal });
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                while (true) {
+                    const {value, done} = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, {stream: true});
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop();
+                    for (const line of lines) {
+                        if (!line.startsWith('data: ') || !current()) continue;
+                        const data = JSON.parse(line.slice(6));
+                        if (data.type === 'progress') {
+                            const el = panel.pbrProgress.querySelector('[data-step="' + data.step + '"]');
+                            if (data.progress === 0) {
+                                el.className = 'progress-step active';
+                            } else if (data.progress === 100) {
+                                el.className = 'progress-step done';
+                                el.querySelector('.icon').textContent = '✓';
+                                if (data.time !== undefined) el.querySelector('.time').textContent = data.time.toFixed(2) + 's';
+                            }
+                        } else if (data.type === 'complete') {
+                            const loaded = await panel.viewerApi.loadMeshFromUrl(new URL(data.glb_url, window.location.href).href, 'pbr');
+                            if (!current()) continue;
+                            if (!loaded) {
+                                panel.meshInfo.textContent = 'PBR mesh: the GLB did not load (see the console)';
+                                continue;
+                            }
+                            const st = data.stats;
+                            // per step: the server reused it ("stored": every step of a repeated request, else the
+                            // decode it keeps), or the request did not need it ("skipped": geometry only)
+                            PBR_STEPS.forEach(step => {
+                                const time = panel.pbrProgress.querySelector('[data-step="' + step + '"] .time');
+                                if (step === 'material' && !st.with_material) time.textContent = 'skipped';
+                                else if (data.glb_reused || (st.cached && PBR_DECODE_STEPS.includes(step))) time.textContent = 'stored';
+                            });
+                            panel.pbr = {
+                                key,
+                                decodeKey,
+                                url: data.glb_url,
+                                filename: data.glb_filename,
+                                size: data.glb_size,
+                                // the decode chain: 64^3 cells -> 1024^3 O-Voxels -> dual-grid mesh
+                                info: fmtCount(st.num_cells) + ' cells → ' + fmtCount(st.num_voxels) + ' voxels → ' +
+                                    fmtCount(st.num_faces) + ' faces · O-Voxel 1024³' + (st.with_material ? '' : ' · geometry only') +
+                                    (data.glb_reused ? ' · stored GLB' : st.cached ? ' · from the stored decode' : ''),
+                                infoTitle: (st.simplify === 'none' ? 'The full mesh' : fmtCount(st.num_faces_full) + ' faces before simplification') +
+                                    (!st.fill_holes ? ', holes kept' : st.filled_holes == null ? ', holes filled' : ', ' + fmtCount(st.filled_holes) + ' holes filled') +
+                                    '; flat-shaded (no normals)\n\n' + pbrInfo.note,
+                            };
+                            panel.pbrTotalTimeEl.innerHTML = '<strong>PBR mesh:</strong> ' + data.total_time.toFixed(2) + 's · ' +
+                                st.backend + ' · head ' + pbrInfo.head;
+                            panel.pbrTotalTimeEl.className = 'total-time pbr-total-time active';
+                            if (panel.wantPbr || panel.format === 'pbr') showFormat(panel, 'pbr');
+                        } else if (data.type === 'error') {
+                            panel.meshInfo.textContent = 'PBR mesh error: ' + data.message;
+                        }
+                    }
+                }
+            } catch (error) {
+                if (!abort.signal.aborted) {
+                    console.error('decode-pbr-mesh-stream:', error);
+                    panel.meshInfo.textContent = 'PBR mesh error: ' + error.message;
+                }
+            } finally {
+                if (onAppleGpu) { appleGpuDecodes -= 1; refreshViewerPause(); }
+                if (current()) {
+                    panel.pbrAbort = null;
+                    panel.pbrDecodingKey = null;
+                    panel.wantPbr = false;
+                    updatePbrButton(panel);
+                }
+            }
+        }
+
+        // "Mesh lighting" folds like the Columns bar and starts folded on every load. Unlike the Columns bar it is not
+        // remembered: the lighting it edits is not kept across loads either.
+        function setMeshBarOpen(open) {
+            meshBar.classList.toggle('open', open);
+        }
+
+        meshBarToggle.onclick = function() { setMeshBarOpen(!meshBar.classList.contains('open')); };
+        setMeshBarOpen(false);
+
+        // `window.createViewerForPanel` comes from the viewer module script at the end of the page,
+        // and a module only runs once the page is parsed AND its CDN imports (three.js, Spark)
+        // have downloaded -- while this classic script runs immediately. A localhost /models reply
+        // routinely beats that download, so building panels straight off it threw on the undefined
+        // function and left no panels at all. The module resolves this once it has run.
+        const viewerModuleReady = new Promise(resolve => { window.resolveViewerModuleReady = resolve; });
+        // Why initPanels() failed, if it did, so Generate can say so instead of blaming the server.
+        let panelsInitError = null;
+
+        // Fetch which checkpoints the server has loaded, then build each column's panel and its row
+        // in the Columns bar together. The masked-input row goes first because it is the first
+        // column in the output row.
+        async function initPanels() {
+            try {
+                const response = await fetch('./models');
+                const data = await response.json();
+                const models = data.models || [];
+                sdfInfo = data.sdf_mesh || null;
+                pbrInfo = data.pbr_mesh || null;
+                firstSplatFormat = data.first_splat_format || 'ply';
+                await viewerModuleReady;  // buildPanel calls window.createViewerForPanel
+                if (pbrInfo) window.offerPbrMeshModes();  // the mesh view's material modes (metallic, roughness, alpha)
+                buildColumnChip('Masked Input', referenceColumn, false);
+                models.forEach(m => {
+                    // How far into training the checkpoint is, when known (a hand-renamed file may
+                    // carry no iteration).
+                    const idSuffix = (m.iteration !== null && m.iteration !== undefined) ? (' [' + m.iteration + ']') : '';
+                    // LiToDiTMultiTrainer checkpoints carry several samplers; name which one this
+                    // panel serves so it's clear the settings above belong to that recorded recipe.
+                    const samplerSuffix = m.multi_sampler ? (' (sampler: ' + m.multi_sampler + ')') : '';
+                    // `display_name` is --name, else the checkpoint's own config["name"], else its
+                    // filename (resolved server-side by `resolve_display_name`).
+                    const suffixed = m.display_name + idSuffix + samplerSuffix;
+                    const title = models.length > 1
+                        ? ('Model ' + m.model_id.toUpperCase() + ' - ' + suffixed)
+                        : suffixed;
+                    // A named column no longer shows which file it came from, so keep that (and the
+                    // device) one hover away on both the panel title and the bar row.
+                    const tooltip = [title, 'checkpoint: ' + m.checkpoint_name, 'device: ' + m.device].join('\n');
+                    const panel = buildPanel(m.model_id, title, m);
+                    panel.titleEl.title = tooltip;
+                    panels.set(m.model_id, panel);
+                    // A bar row spans the page, so it carries the whole identity. The name leads,
+                    // so it is the last thing an overflowing row ellipsises away.
+                    const rowLabel = models.length > 1
+                        ? (m.model_id.toUpperCase() + '  ·  ' + suffixed)
+                        : suffixed;
+                    buildColumnChip(rowLabel, panel, true, tooltip);
+                });
+                const sdfModels = data.sdf_mesh && models.some(m => m.sdf_mesh && m.sdf_mesh.decoder_id);
+                const pbrModels = data.pbr_mesh && models.some(m => m.pbr_mesh && m.pbr_mesh.available);
+                if (sdfModels || pbrModels) meshBar.classList.remove('hidden');
+            } catch (error) {
+                console.error('Failed to load /models:', error);
+                panelsInitError = error;
+            }
+        }
+        initPanels();
+
+        // Advanced settings toggle
+        advancedToggle.onclick = function() {
+            advancedToggle.classList.toggle('open');
+            advancedSettings.classList.toggle('open');
+        };
+
+        imageInput.onchange = async function(e) {
+            currentFile = e.target.files[0];
+            currentPreprocessId = null;
+            if (currentFile) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    originalPreview.innerHTML = '<img src="' + e.target.result + '">';
+                };
+                reader.readAsDataURL(currentFile);
+                await updateProcessedPreview();
+            }
+        };
+
+        cropCheckbox.onchange = async function() {
+            if (currentFile) {
+                currentPreprocessId = null;
+                await updateProcessedPreview();
+            }
+        };
+
+        keepOpticalAxis.onchange = async function() {
+            if (currentFile) {
+                currentPreprocessId = null;
+                await updateProcessedPreview();
+            }
+        };
+
+        removeBgCheckbox.onchange = async function() {
+            alphaPowerSlider.disabled = !removeBgCheckbox.checked;
+            alphaSharpnessSlider.disabled = !removeBgCheckbox.checked;
+            decontaminateCheckbox.disabled = !removeBgCheckbox.checked;
+            rotationMaskFusionSelect.disabled = !removeBgCheckbox.checked;
+            if (currentFile) {
+                currentPreprocessId = null;
+                await updateProcessedPreview();
+            }
+        };
+
+        // Update the label while dragging; only re-run preprocessing (rembg + matting) on release.
+        alphaPowerSlider.oninput = function() { alphaPowerValue.textContent = parseFloat(this.value).toFixed(2); };
+        alphaPowerSlider.onchange = async function() {
+            if (currentFile) {
+                currentPreprocessId = null;
+                await updateProcessedPreview();
+            }
+        };
+
+        alphaSharpnessSlider.oninput = function() { alphaSharpnessValue.textContent = parseFloat(this.value).toFixed(1); };
+        alphaSharpnessSlider.onchange = async function() {
+            if (currentFile) {
+                currentPreprocessId = null;
+                await updateProcessedPreview();
+            }
+        };
+
+        decontaminateCheckbox.onchange = async function() {
+            if (currentFile) {
+                currentPreprocessId = null;
+                await updateProcessedPreview();
+            }
+        };
+
+        rotationMaskFusionSelect.onchange = async function() {
+            if (currentFile) {
+                currentPreprocessId = null;
+                await updateProcessedPreview();
+            }
+        };
+
+        // The input photo with its object removed (the server's environment_base64, or null), for the mesh view's
+        // "photo" lighting in the module script; a photo arriving before that script runs waits for it.
+        function setEnvironmentPhoto(base64) {
+            window.environmentPhoto = base64;
+            if (window.onEnvironmentPhoto) window.onEnvironmentPhoto(base64);
+        }
+
+        async function updateProcessedPreview() {
+            if (!currentFile) return;
+            generateBtn.disabled = true;
+            // Name the actual step so it isn't mistaken for 3D generation.
+            const busyText = removeBgCheckbox.checked
+                ? 'Removing image background with rembg...'
+                : 'Cropping and resizing image...';
+            processedPreview.innerHTML = '<span class="placeholder">' + busyText + '</span>';
+            referenceImage.style.display = 'none';
+            referencePlaceholder.style.display = 'flex';
+            referencePlaceholder.textContent = busyText;
+
+            const formData = new FormData();
+            formData.append('image', currentFile);
+            formData.append('crop', cropCheckbox.checked ? 'true' : 'false');
+            formData.append('remove_bg', removeBgCheckbox.checked ? 'true' : 'false');
+            formData.append('keep_optical_axis', keepOpticalAxis.checked ? 'true' : 'false');
+            formData.append('alpha_power', alphaPowerSlider.value);
+            formData.append('alpha_sharpness', alphaSharpnessSlider.value);
+            formData.append('decontaminate', decontaminateCheckbox.checked ? 'true' : 'false');
+            formData.append('rotation_mask_fusion', rotationMaskFusionSelect.value);
+
+            try {
+                const response = await fetch('./preprocess', { method: 'POST', body: formData });
+                const result = await response.json();
+                processedPreview.innerHTML = '<img src="data:image/png;base64,' + result.image_base64 + '">';
+                referenceImage.src = 'data:image/png;base64,' + result.image_base64;
+                referenceImage.style.display = 'block';
+                referencePlaceholder.style.display = 'none';
+                currentPreprocessId = result.preprocess_id;
+                generateBtn.disabled = false;
+                setEnvironmentPhoto(result.environment_base64 || null);
+            } catch (error) {
+                processedPreview.innerHTML = '<span class="placeholder">Error</span>';
+                referenceImage.style.display = 'none';
+                referencePlaceholder.style.display = 'flex';
+                referencePlaceholder.textContent = 'Error processing image';
+                currentPreprocessId = null;
+                setEnvironmentPhoto(null);
+                generateBtn.disabled = true;
+            }
+        }
+
+        // Drag and drop for image upload
+        function setupImageDropZone() {
+            const dropZone = originalPreview;
+
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                });
+            });
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, () => dropZone.classList.add('drag-over'));
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, () => dropZone.classList.remove('drag-over'));
+            });
+
+            dropZone.addEventListener('drop', async e => {
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    const file = files[0];
+                    if (file.type.startsWith('image/')) {
+                        currentFile = file;
+                        currentPreprocessId = null;
+                        const reader = new FileReader();
+                        reader.onload = function(e) {
+                            originalPreview.innerHTML = '<img src="' + e.target.result + '">';
+                        };
+                        reader.readAsDataURL(file);
+                        await updateProcessedPreview();
+                    }
+                }
+            });
+
+            // Also make it clickable to trigger file input
+            dropZone.addEventListener('click', () => imageInput.click());
+        }
+
+        // Drag and drop of a .ply/.spz file directly onto one panel's viewer.
+        function setupViewerDropZone(panel) {
+            const viewerContainer = panel.viewerContainer;
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                viewerContainer.addEventListener(eventName, e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    viewerContainer.classList.add('drag-over');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                viewerContainer.addEventListener(eventName, e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    viewerContainer.classList.remove('drag-over');
+                });
+            });
+
+            viewerContainer.addEventListener('drop', async e => {
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    const file = files[0];
+                    const fileName = file.name.toLowerCase();
+                    if (fileName.endsWith('.ply') || fileName.endsWith('.spz')) {
+                        const format = fileName.endsWith('.spz') ? 'spz' : 'ply';
+                        const fileBytes = new Uint8Array(await file.arrayBuffer());
+                        forgetSdf(panel);
+                        forgetPbr(panel);
+                        panel.resultId = null;
+                        panel.splatFormat = null;
+                        panel.viewerApi.loadSplatFromBytes(fileBytes, fileName, format);
+                        // Hide format toggle and download for dropped files
+                        panel.formatToggle.style.display = 'none';
+                        panel.downloadLink.className = 'download-btn';
+                    } else if (fileName.endsWith('.glb')) {
+                        // e.g. a downloaded SDF or PBR mesh: drawn with the mesh view and lighting
+                        forgetSdf(panel);
+                        forgetPbr(panel);
+                        panel.resultId = null;
+                        if (await panel.viewerApi.loadMeshFromUrl(URL.createObjectURL(file))) {
+                            panel.viewerApi.showRepresentation('mesh');
+                        }
+                        meshBar.classList.remove('hidden');
+                        panel.formatToggle.style.display = 'none';
+                        panel.downloadLink.className = 'download-btn';
+                    }
+                }
+            });
+        }
+
+        // Initialize image drop zone (panel viewer drop zones are wired in buildPanel)
+        setupImageDropZone();
+
+        function resetProgress(panel) {
+            const steps = ['preprocess', 'sampling', 'decoding', 'saving', 'compressing'];
+            const icons = {'preprocess': '1', 'sampling': '2', 'decoding': '3', 'saving': '4', 'compressing': '5'};
+            steps.forEach(step => {
+                const el = panel.progressContainer.querySelector('[data-step="' + step + '"]');
+                if (!el) return;  // "compressing" exists only with --first_splat_format spz
+                el.className = 'progress-step';
+                el.querySelector('.icon').textContent = icons[step];
+                el.querySelector('.time').textContent = '';
+            });
+            panel.totalTimeEl.className = 'total-time';
+            panel.progressContainer.className = 'progress-container';
+            panel.formatToggle.style.display = 'none';
+            panel.plyBtn.disabled = false;
+            panel.spzBtn.disabled = false;
+            panel.spzBtn.textContent = '3DGS SPZ';
+            panel.currentResult = null;
+        }
+
+        function updateStepProgress(panel, step, status, time) {
+            const el = panel.progressContainer.querySelector('[data-step="' + step + '"]');
+            if (!el) return;
+            if (status === 'active') {
+                el.className = 'progress-step active';
+            } else if (status === 'done') {
+                el.className = 'progress-step done';
+                el.querySelector('.icon').textContent = '✓';
+                if (time !== undefined) {
+                    el.querySelector('.time').textContent = time.toFixed(2) + 's';
+                }
+            }
+        }
+
+        generateBtn.onclick = async function() {
+            if (!currentPreprocessId) { alert('Please upload and process an image first'); return; }
+            if (panels.size === 0) {
+                // No panels is not always an empty server: say which half is actually missing.
+                if (typeof window.createViewerForPanel !== 'function') {
+                    alert('The 3D viewer has not loaded (three.js / Spark from cdn.jsdelivr.net). Check the network, then reload the page.');
+                } else if (panelsInitError) {
+                    alert('Could not set up the model panels: ' + panelsInitError.message + ' (see the browser console)');
+                } else {
+                    alert('No models loaded on the server yet');
+                }
+                return;
+            }
+
+            // Only the models whose "Generate" chip is ticked are sent, so an untick genuinely saves
+            // GPU time rather than just hiding the result. Visibility is a separate toggle: a hidden
+            // panel that is still enabled runs normally and its result waits behind the collapse.
+            const activeIds = [];
+            panels.forEach((panel, modelId) => { if (panel.generate) activeIds.push(modelId); });
+            if (activeIds.length === 0) {
+                alert('No models are enabled for generation. Tick "Generate" on at least one column.');
+                return;
+            }
+
+            generateBtn.disabled = true;
+            const samplingStepsByModel = {};
+            const cfgScaleByModel = {};
+            const inferenceModeByModel = {};
+            const odeSamplingMethodByModel = {};
+            activeIds.forEach(modelId => {
+                const panel = panels.get(modelId);
+                resetProgress(panel);
+                panel.progressContainer.className = 'progress-container active';
+                panel.downloadLink.className = 'download-btn';
+                samplingStepsByModel[modelId] = parseInt(panel.stepsSlider.value, 10);
+                cfgScaleByModel[modelId] = parseFloat(panel.cfgSlider.value);
+                inferenceModeByModel[modelId] = panel.inferenceModeSelect.value;
+                odeSamplingMethodByModel[modelId] = panel.odeSamplingMethodSelect.value;
+            });
+
+            const formData = new FormData();
+            formData.append('preprocess_id', currentPreprocessId);
+            formData.append('sampling_steps_by_model', JSON.stringify(samplingStepsByModel));
+            formData.append('cfg_scale_by_model', JSON.stringify(cfgScaleByModel));
+            // 'ply': the SPZ is compressed when its tab is pressed; 'spz': before the result is shown
+            formData.append('compress_spz', firstSplatFormat === 'spz' ? 'true' : 'false');
+            formData.append('inference_mode_by_model', JSON.stringify(inferenceModeByModel));
+            formData.append('ode_sampling_method_by_model', JSON.stringify(odeSamplingMethodByModel));
+            formData.append('model_ids', activeIds.join(','));
+
+            // Stop the viewers redrawing while the server samples (see `animate()`), but only when a
+            // requested model runs on the server Mac's own GPU. A remote CUDA server doesn't compete
+            // with this page, so there the previous result stays live and orbitable.
+            generatingOnAppleGpu = activeIds.some(modelId => panels.get(modelId).runsOnAppleGpu);
+            refreshViewerPause();
+            try {
+                const response = await fetch('./generate-stream', { method: 'POST', body: formData });
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const {value, done} = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, {stream: true});
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop();
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            const data = JSON.parse(line.slice(6));
+                            const panel = panels.get(data.model_id);
+                            if (data.type === 'error' && !panel) {
+                                // Request-level error (bad preprocess_id / model_ids), not tied to a panel.
+                                alert('Error: ' + data.message);
+                                continue;
+                            }
+                            if (!panel) continue;
+
+                            if (data.type === 'progress') {
+                                if (data.progress === 0) updateStepProgress(panel, data.step, 'active');
+                                else if (data.progress === 100) updateStepProgress(panel, data.step, 'done', data.time);
+                            } else if (data.type === 'complete') {
+                                panel.currentResult = data;
+                                panel.resultId = data.result_id || null;  // the tokens the mesh buttons decode
+                                forgetSdf(panel);  // the meshes belonged to the previous tokens
+                                forgetPbr(panel);
+                                panel.format = panel.splatFormat = data.has_spz ? 'spz' : 'ply';
+                                if (data.has_spz) {
+                                    // SPZ ready - render immediately. PLY may still be writing in the background.
+                                    updateViewer(panel, data.spz_url, 'spz');
+                                    panel.downloadLink.href = data.spz_url;
+                                    panel.downloadLink.download = data.spz_filename;
+                                    panel.downloadLink.textContent = 'Download SPZ (' + data.spz_size + ')';
+                                    panel.formatToggle.style.display = 'flex';
+                                    panel.spzBtn.style.display = '';
+                                    panel.spzBtn.textContent = '3DGS SPZ (' + data.spz_size + ')';
+                                    if (data.ply_pending) {
+                                        panel.plyBtn.textContent = '3DGS PLY (preparing...)';
+                                        panel.plyBtn.disabled = true;
+                                    } else {
+                                        panel.plyBtn.textContent = '3DGS PLY (' + data.ply_size + ')';
+                                        panel.plyBtn.disabled = false;
+                                    }
+                                    panel.spzBtn.classList.add('active');
+                                    panel.plyBtn.classList.remove('active');
+                                } else {
+                                    // PLY only (what the page asks for): "3DGS SPZ" compresses it when pressed
+                                    updateViewer(panel, data.ply_url, 'ply');
+                                    panel.downloadLink.href = data.ply_url;
+                                    panel.downloadLink.download = data.ply_filename;
+                                    panel.downloadLink.textContent = 'Download PLY (' + data.ply_size + ')';
+                                    panel.formatToggle.style.display = 'flex';
+                                    panel.spzBtn.style.display = '';
+                                    panel.spzBtn.textContent = '3DGS SPZ';
+                                    panel.plyBtn.textContent = '3DGS PLY (' + data.ply_size + ')';
+                                    panel.plyBtn.classList.add('active');
+                                    panel.spzBtn.classList.remove('active');
+                                }
+                                panel.downloadLink.className = 'download-btn active';
+                                panel.totalTimeEl.innerHTML = '<strong>Total:</strong> ' + data.total_time.toFixed(2) + 's';
+                                panel.totalTimeEl.className = 'total-time active';
+                            } else if (data.type === 'ply_ready') {
+                                // Background PLY save finished. Merge into currentResult and enable PLY button.
+                                if (panel.currentResult) {
+                                    panel.currentResult.ply_filename = data.ply_filename;
+                                    panel.currentResult.ply_url = data.ply_url;
+                                    panel.currentResult.ply_size = data.ply_size;
+                                    panel.currentResult.ply_size_bytes = data.ply_size_bytes;
+                                    panel.currentResult.ply_pending = false;
+                                    if (data.timings) panel.currentResult.timings = data.timings;
+                                    if (data.total_time) panel.currentResult.total_time = data.total_time;
+                                }
+                                panel.plyBtn.textContent = '3DGS PLY (' + data.ply_size + ')';
+                                panel.plyBtn.disabled = false;
+                                if (data.total_time) {
+                                    panel.totalTimeEl.innerHTML = '<strong>Total:</strong> ' + data.total_time.toFixed(2) + 's';
+                                }
+                            } else if (data.type === 'ply_error') {
+                                console.warn('PLY save failed:', data.message);
+                                panel.plyBtn.textContent = '3DGS PLY (failed)';
+                                panel.plyBtn.disabled = true;
+                            } else if (data.type === 'error') {
+                                alert('Model ' + data.model_id + ' error: ' + data.message);
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error: ' + error.message);
+            } finally {
+                generatingOnAppleGpu = false;
+                refreshViewerPause();
+                generateBtn.disabled = false;
+            }
+        };
+
+        // Update one panel's viewer - calls that panel's module-provided viewer API
+        function updateViewer(panel, splatUrl, format) {
+            const absoluteUrl = new URL(splatUrl, window.location.href).href;
+            panel.viewerApi.loadSplatFromUrl(absoluteUrl, format);
+        }
+    </script>
+
+    <!-- 3D Viewer Module -->
+    <script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { SplatMesh } from "@sparkjsdev/spark";
+import { LightingEditor, PRESETS, dirToUv } from "./static/lighting.js";
+import { MESH_MODES, PBR_ONLY_MODES, makeFixedLights, prepareMesh, applyMeshMode } from "./static/mesh_view.js";
+
+// ---- the mesh view: one view mode and one lighting for every viewer showing a mesh ----
+const meshState = { mode: "pbr", envBackground: false, preset: "studio", edited: false };
+const gltfLoader = new GLTFLoader();
+const editor = new LightingEditor({
+    canvas: document.getElementById("env-canvas"),
+    onChange: () => { meshState.edited = true; updateMeshBarSummary(); },
+});
+const LITO_TO_THREE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);  // Z up -> Y up
+
+function disposeMesh(object) {  // a replaced mesh's GPU buffers, and the per-mode materials built for it
+    object.traverse((m) => {
+        if (!m.isMesh) return;
+        m.geometry.dispose();
+        new Set([m.userData.orig, ...Object.values(m.userData.modes || {})]).forEach((material) => material && material.dispose());
+    });
+}
+
+// Shared axis-widget geometry — cheap to rebuild per viewer, keeps each panel independent.
+const axisColors = { x: 0xff4444, y: 0x44ff44, z: 0x4488ff };
+const axisLength = 0.8;
+const sphereRadius = 0.15;
+
+function createAxis(dir, color, label) {
+    const group = new THREE.Group();
+    const cylinderRadius = 0.04;
+    const cylinderLength = axisLength - sphereRadius * 0.5;
+    const cylinderGeo = new THREE.CylinderGeometry(cylinderRadius, cylinderRadius, cylinderLength, 8);
+    const cylinderMat = new THREE.MeshBasicMaterial({ color });
+    const cylinder = new THREE.Mesh(cylinderGeo, cylinderMat);
+    cylinder.position.copy(dir.clone().multiplyScalar(cylinderLength / 2));
+    if (dir.x === 1) cylinder.rotation.z = -Math.PI / 2;
+    else if (dir.z === 1) cylinder.rotation.x = Math.PI / 2;
+    group.add(cylinder);
+
+    const sphereGeo = new THREE.SphereGeometry(sphereRadius, 16, 16);
+    const sphereMat = new THREE.MeshBasicMaterial({ color });
+    const sphere = new THREE.Mesh(sphereGeo, sphereMat);
+    sphere.position.copy(dir.clone().multiplyScalar(axisLength));
+    group.add(sphere);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 48px -apple-system, BlinkMacSystemFont, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 32, 32);
+    const texture = new THREE.CanvasTexture(canvas);
+    const spriteMat = new THREE.SpriteMaterial({ map: texture, depthTest: false });
+    const sprite = new THREE.Sprite(spriteMat);
+    sprite.position.copy(dir.clone().multiplyScalar(axisLength));
+    sprite.scale.set(0.3, 0.3, 1);
+    group.add(sprite);
+    return group;
+}
+
+function buildAxisScene() {
+    const axisScene = new THREE.Scene();
+    axisScene.add(createAxis(new THREE.Vector3(1, 0, 0), axisColors.x, 'X'));
+    axisScene.add(createAxis(new THREE.Vector3(0, 1, 0), axisColors.y, 'Y'));
+    axisScene.add(createAxis(new THREE.Vector3(0, 0, 1), axisColors.z, 'Z'));
+    const centerGeo = new THREE.SphereGeometry(0.08, 16, 16);
+    const centerMat = new THREE.MeshBasicMaterial({ color: 0x888888 });
+    axisScene.add(new THREE.Mesh(centerGeo, centerMat));
+    return axisScene;
+}
+
+// All live viewer instances, rendered together by the single shared animate() loop below.
+const viewers = [];
+
+// Camera state is always mirrored across every viewer, so orbiting/panning/zooming one
+// method's viewer moves the others in lockstep for direct visual comparison.
+let syncingCamera = false;
+
+function captureCameraState(viewer) {
+    return {
+        position: viewer.camera.position.clone(),
+        quaternion: viewer.camera.quaternion.clone(),
+        target: viewer.controls.target.clone(),
+        zoom: viewer.camera.zoom,
+    };
+}
+
+function applyCameraState(viewer, state) {
+    viewer.camera.position.copy(state.position);
+    viewer.camera.quaternion.copy(state.quaternion);
+    viewer.controls.target.copy(state.target);
+    viewer.camera.zoom = state.zoom;
+    viewer.camera.updateProjectionMatrix();
+    viewer.controls.update();
+}
+
+function syncCamerasFrom(sourceViewer) {
+    if (syncingCamera) return;
+    syncingCamera = true;
+    const state = captureCameraState(sourceViewer);
+    for (const v of viewers) {
+        if (v !== sourceViewer) applyCameraState(v, state);
+    }
+    syncingCamera = false;
+}
+
+// Build an independent Three.js/Spark viewer scoped to one output panel's .viewer-container.
+window.createViewerForPanel = function(panelEl) {
+    const viewerContainer = panelEl.querySelector('.viewer-container');
+    const viewerCanvas = viewerContainer.querySelector('canvas');
+    const viewerPlaceholder = viewerContainer.querySelector('.viewer-placeholder');
+    const recenterBtn = viewerContainer.querySelector('.recenter-btn');
+    const fullscreenBtn = viewerContainer.querySelector('.fullscreen-btn');
+    const axisWidget = viewerContainer.querySelector('.axisWidget');
+
+    let themeBackground = null;
+    function updateBackgroundColor() {
+        const isDark = localStorage.getItem('theme') !== 'light';
+        themeBackground = new THREE.Color(isDark ? 0x000000 : 0xf5f5f7);
+        scene.background = themeBackground;
+    }
+
+    const scene = new THREE.Scene();
+    updateBackgroundColor();
+    const fixedLights = makeFixedLights();  // the mesh's "diffuse" view lights; splats ignore lights
+    fixedLights.forEach((light) => { light.visible = false; scene.add(light); });
+
+    const camera = new THREE.PerspectiveCamera(60, viewerContainer.clientWidth / viewerContainer.clientHeight, 0.1, 1000);
+    camera.position.set(2.5, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ canvas: viewerCanvas, antialias: true });
+    renderer.setSize(viewerContainer.clientWidth, viewerContainer.clientHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.target.set(0, 0, 0);
+    controls.saveState();
+    controls.addEventListener('change', () => syncCamerasFrom(viewer));
+
+    recenterBtn.onclick = () => {
+        controls.reset();
+        syncCamerasFrom(viewer);
+    };
+
+    fullscreenBtn.onclick = () => {
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+            if (document.exitFullscreen) {
+                document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+                document.webkitExitFullscreen();
+            }
+        } else {
+            if (viewerContainer.requestFullscreen) {
+                viewerContainer.requestFullscreen();
+            } else if (viewerContainer.webkitRequestFullscreen) {
+                viewerContainer.webkitRequestFullscreen();
+            }
+        }
+    };
+
+    const axisRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    axisRenderer.setSize(100, 100);
+    axisRenderer.setPixelRatio(window.devicePixelRatio);
+    axisRenderer.setClearColor(0x000000, 0);
+    axisWidget.appendChild(axisRenderer.domElement);
+
+    const axisScene = buildAxisScene();
+    const axisCamera = new THREE.PerspectiveCamera(50, 1, 0.1, 10);
+    axisCamera.position.set(0, 0, 3);
+
+    let currentSplat = null;
+    const meshes = { mesh: null, sdf: null, pbr: null };  // a dropped GLB, the SDF and the PBR mesh, each hidden unless shown
+    let displayed = "splat";  // "splat" | "mesh" | "sdf" | "pbr"
+    const meshTokens = { mesh: 0, sdf: 0, pbr: 0 };  // bumped by every load, clear and cancel of a kind: a stale load is dropped
+
+    function showViewer() {
+        viewerPlaceholder.style.display = 'none';
+        recenterBtn.style.display = 'flex';
+        fullscreenBtn.style.display = 'flex';
+        axisWidget.style.display = 'block';
+    }
+
+    function showRepresentation(kind) {  // "splat", "mesh" (a dropped GLB), "sdf" or "pbr"; a mesh kind not loaded shows the splat
+        displayed = kind in meshes && meshes[kind] ? kind : "splat";
+        if (currentSplat) currentSplat.visible = displayed === "splat";
+        for (const k in meshes) if (meshes[k]) meshes[k].visible = displayed === k;
+    }
+
+    function removeMesh(kind) {
+        if (!meshes[kind]) return;
+        scene.remove(meshes[kind]);
+        disposeMesh(meshes[kind]);
+        meshes[kind] = null;
+    }
+
+    function clearMesh(kind = "mesh") {
+        meshTokens[kind] += 1;
+        removeMesh(kind);
+        if (displayed === kind) showRepresentation("splat");
+    }
+
+    // Loads a GLB (an SDF mesh's vertex colours and normals, a PBR mesh's vertex PBR, or a dropped file) into the slot of
+    // its kind, hidden until shown. False if a newer load, clear or cancel of that kind came first.
+    async function loadMesh(url, kind = "mesh") {
+        const token = ++meshTokens[kind];
+        const gltf = await gltfLoader.loadAsync(url);
+        if (token !== meshTokens[kind]) return false;
+        removeMesh(kind);
+        const object = gltf.scene;
+        prepareMesh(object);
+        object.quaternion.premultiply(LITO_TO_THREE);
+        applyMeshMode(object, meshState.mode);
+        object.visible = displayed === kind;
+        meshes[kind] = object;
+        scene.add(object);
+        showViewer();
+        return true;
+    }
+
+    function loadSplat(init, format) {
+        if (currentSplat) {
+            scene.remove(currentSplat);
+            currentSplat = null;
+        }
+        displayed = "splat";
+        for (const k in meshes) if (meshes[k]) meshes[k].visible = false;
+        viewer.whiteBalance.set(1, 1, 1);  // matched to the previous result
+        if (window.updateWhiteBalanceNote) window.updateWhiteBalanceNote();
+
+        currentSplat = new SplatMesh(init);
+        // we removed unnecessarily rotation in spz (so spz and ply match)
+        currentSplat.rotation.x = -Math.PI / 2;
+
+        scene.add(currentSplat);
+        // Adopt whatever view the other panels are already showing, instead of snapping
+        // back to the default camera and breaking sync with methods loaded earlier.
+        const other = viewers.find(v => v !== viewer);
+        if (other) {
+            applyCameraState(viewer, captureCameraState(other));
+        } else {
+            controls.reset();
+        }
+        showViewer();
+    }
+
+    const resizeObserver = new ResizeObserver(() => resizeRenderer());
+    resizeObserver.observe(viewerContainer);
+
+    // A collapsed column (.panel.collapsed is display:none) reports 0x0, which would make
+    // camera.aspect NaN and poison the projection matrix. Keep the last good size instead; the
+    // observer fires again with real dimensions when the column is restored.
+    function resizeRenderer() {
+        const width = viewerContainer.clientWidth;
+        const height = viewerContainer.clientHeight;
+        if (width === 0 || height === 0) return;
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height);
+    }
+
+    const viewer = {
+        scene,
+        camera,
+        renderer,
+        controls,
+        axisScene,
+        axisCamera,
+        axisRenderer,
+        // Skipped by the shared animate() loop while false. Camera sync still applies to hidden
+        // viewers, so a restored column comes back showing the same view as its neighbours.
+        visible: true,
+        loadSplatFromUrl(url, format) {
+            loadSplat({ url }, format);
+        },
+        loadSplatFromBytes(fileBytes, fileName, format) {
+            loadSplat({ fileBytes, fileName }, format);
+        },
+        fixedLights,
+        whiteBalance: new THREE.Vector3(1, 1, 1),  // per-channel gain on the mesh's light ("match white balance")
+        backgroundOverride: null,  // a capture's background colour
+        onDrawn: null,  // called once, right after the render loop next draws this viewer
+        get splat() { return currentSplat; },
+        // the mesh shown, else a loaded one ("match white balance" fits it); every loaded mesh (the view mode)
+        get meshKind() { return displayed in meshes && meshes[displayed] ? displayed : Object.keys(meshes).find((k) => meshes[k]) || null; },
+        get mesh() { return this.meshKind ? meshes[this.meshKind] : null; },
+        get meshList() { return Object.values(meshes).filter((m) => m !== null); },
+        get showsMesh() { return displayed in meshes && meshes[displayed] !== null; },
+        get themeBackground() { return themeBackground; },
+        loadMeshFromUrl(url, kind = "mesh") {
+            return loadMesh(url, kind).catch((e) => { console.error("GLB load failed:", url, e); return false; });
+        },
+        cancelMeshLoad(kind = "mesh") { meshTokens[kind] += 1; },
+        showRepresentation,
+        clearMesh,
+        updateBackground() {
+            updateBackgroundColor();
+        },
+        setVisible(visible) {
+            viewer.visible = visible;
+            // The column just went from 0x0 to its real (and now wider) size — resync immediately
+            // rather than waiting a frame for the observer.
+            if (visible) resizeRenderer();
+        },
+    };
+    viewers.push(viewer);
+    return viewer;
+};
+
+// ---- "Mesh lighting" bar: the view mode and the light editor ----
+const modeSelect = document.getElementById("meshMode");
+function listMeshModes(withPbrModes) {  // the material views (PBR_ONLY_MODES) only when the server makes PBR meshes
+    modeSelect.replaceChildren(...MESH_MODES.filter(([value]) => withPbrModes || !PBR_ONLY_MODES.has(value)).map(([value, label]) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        return option;
+    }));
+    modeSelect.value = meshState.mode;
+}
+listMeshModes(false);
+window.offerPbrMeshModes = () => listMeshModes(true);  // initPanels, when /models reports PBR meshes on
+
+function updateMeshBarSummary() {  // folded, the bar reports the view and the lighting
+    const mode = MESH_MODES.find(([value]) => value === meshState.mode)[1];
+    const name = meshState.preset === "photo" ? "the input photo" : meshState.preset ? `${meshState.preset} lights` : "custom lights";
+    const matched = viewers.some((v) => Math.abs(v.whiteBalance.x - 1) > 1e-3 || Math.abs(v.whiteBalance.y - 1) > 1e-3 || Math.abs(v.whiteBalance.z - 1) > 1e-3);
+    const lights = name + (meshState.preset && meshState.edited ? ", edited" : "") + (matched ? " · white balance matched" : "");
+    document.getElementById("meshBarSummary").textContent = meshState.mode === "pbr" ? `${mode} · ${lights}` : mode;
+}
+
+function setMeshMode(mode) {
+    meshState.mode = mode;
+    viewers.forEach((v) => v.meshList.forEach((m) => applyMeshMode(m, mode)));
+    document.getElementById("lighting").classList.toggle("open", mode === "pbr");  // the editor only lights the PBR view
+    updateMeshBarSummary();
+}
+modeSelect.addEventListener("change", (e) => setMeshMode(e.target.value));
+setMeshMode(meshState.mode);
+
+const SLIDERS = {
+    intensity: (v) => v.toFixed(2),
+    size: (v) => `${v}°`,
+    skyScale: (v) => v.toFixed(2),
+    exposure: (v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)} EV`,
+};
+for (const [key, show] of Object.entries(SLIDERS)) {
+    const input = document.getElementById(`env-${key}`);
+    const out = document.getElementById(`env-${key}-v`);
+    editor.state[key] = Number(input.value);
+    out.textContent = show(Number(input.value));
+    input.addEventListener("input", () => {
+        const v = Number(input.value);
+        out.textContent = show(v);
+        editor.set(key, v);
+    });
+}
+let lightRotation = 0;
+document.getElementById("env-rotate").addEventListener("input", (e) => {
+    const v = Number(e.target.value);
+    editor.rotate(v - lightRotation);
+    lightRotation = v;
+    document.getElementById("env-rotate-v").textContent = `${v}°`;
+});
+function usePreset(name) {
+    editor.preset(name);
+    meshState.preset = name;
+    meshState.edited = false;
+    lightRotation = 0;
+    document.getElementById("env-rotate").value = 0;
+    document.getElementById("env-rotate-v").textContent = "0°";
+    document.querySelectorAll("#env-presets button").forEach((b) => b.classList.toggle("active", b.textContent === name));
+    updateMeshBarSummary();
+}
+Object.keys(PRESETS).forEach((name) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = name;
+    button.addEventListener("click", () => usePreset(name));
+    document.getElementById("env-presets").appendChild(button);
+});
+document.getElementById("env-clear").addEventListener("click", () => {
+    editor.clear();
+    meshState.preset = null;
+    document.querySelectorAll("#env-presets button").forEach((b) => b.classList.remove("active"));
+    updateMeshBarSummary();
+});
+document.getElementById("env-background").addEventListener("change", (e) => { meshState.envBackground = e.target.checked; });
+usePreset("studio");
+// the "photo" preset: the input photo of the page's other script (setEnvironmentPhoto), decoded into pixels here
+const photoButton = [...document.querySelectorAll("#env-presets button")].find((b) => b.textContent === "photo");
+function showPhotoButton() {
+    photoButton.disabled = !editor.hasPhoto;
+    photoButton.title = editor.hasPhoto ? "Light the meshes with the input photo, its object removed"
+        : "Needs an input photo with its background (not a transparent image)";
+}
+window.onEnvironmentPhoto = (base64) => {
+    if (!base64) {
+        editor.setPhoto(null);
+        if (meshState.preset === "photo") usePreset("studio");
+        showPhotoButton();
+        return;
+    }
+    const img = new Image();
+    img.onload = () => {
+        if (window.environmentPhoto !== base64) return;  // a newer photo came first
+        const canvas = document.createElement("canvas");
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const g = canvas.getContext("2d");
+        g.drawImage(img, 0, 0);
+        const edited = meshState.edited;  // a new photo is not an edit
+        editor.setPhoto(g.getImageData(0, 0, canvas.width, canvas.height));
+        meshState.edited = edited;
+        updateMeshBarSummary();
+        showPhotoButton();
+    };
+    img.src = "data:image/png;base64," + base64;
+};
+showPhotoButton();
+if (window.environmentPhoto !== undefined) window.onEnvironmentPhoto(window.environmentPhoto);
+// where LiTo's horizontal axes meet the environment's horizon (meshes are turned Z up -> Y up)
+editor.setAxes([["+X", [1, 0, 0]], ["−X", [-1, 0, 0]], ["+Y", [0, 1, 0]], ["−Y", [0, -1, 0]]].map(([label, axis]) => {
+    const d = new THREE.Vector3(...axis).applyQuaternion(LITO_TO_THREE);
+    return { label, u: dirToUv([d.x, d.y, d.z])[0] };
+}));
+editor.update();  // paint the editor's map now, before any mesh exists
+let lastCameraKey = "";
+
+// Per frame: a viewer showing a mesh gets tone mapping, the environment (its renderer's own PMREM) and the lights of the
+// view mode; a viewer showing a splat gets none of them.
+function prepareViewer(v) {
+    const mesh = v.showsMesh;
+    const pbr = mesh && meshState.mode === "pbr";
+    v.renderer.toneMapping = pbr ? THREE.NeutralToneMapping : THREE.NoToneMapping;
+    v.renderer.toneMappingExposure = pbr ? Math.pow(2, editor.state.exposure) : 1;
+    const env = pbr ? editor.environmentFor(v.renderer) : null;
+    v.scene.environment = env;
+    v.scene.background = v.backgroundOverride || (pbr && meshState.envBackground ? env : v.themeBackground);
+    v.fixedLights.forEach((light) => { light.visible = mesh && !pbr; });
+    if (pbr) v.mesh.traverse((o) => { if (o.isMesh && o.material.userData.whiteBalance) o.material.userData.whiteBalance.value.copy(v.whiteBalance); });
+}
+
+// ---- "match white balance": per viewer, a per-channel gain on its mesh's light (before tone mapping) such that, in
+// the current view, the mesh's mean colour equals its Gaussians' over the pixels both cover fully. The gain is refit on
+// re-renders of the mesh (tone mapping is not linear) until it changes by under 0.5%. ----
+const SRGB_TO_LIN = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+const BLACK = new THREE.Color(0, 0, 0), WHITE = new THREE.Color(1, 1, 1);
+
+function readCanvas(v) {  // (h, w, 4) uint8 of the viewer's canvas, as just drawn
+    const gl = v.renderer.getContext(), px = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+    gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return px;
+}
+
+function drawnPixels(v, kind, background) {  // a representation drawn now (meshes draw at once; splats do not)
+    v.showRepresentation(kind);
+    v.backgroundOverride = background;
+    prepareViewer(v);
+    v.renderer.render(v.scene, v.camera);
+    return readCanvas(v);
+}
+
+function nextDrawn(v) {  // the canvas right after the render loop next draws this viewer
+    return new Promise((resolve) => { v.onDrawn = () => resolve(readCanvas(v)); });
+}
+
+async function captureSplat(v) {  // {onBlack, onWhite}, or null: Spark draws a newly shown splat a few frames later
+    v.showRepresentation("splat");
+    v.backgroundOverride = BLACK;
+    let onBlack = null, last = -1;
+    for (let frame = 0; frame < 90 && !onBlack; frame++) {
+        const px = await nextDrawn(v);
+        let drawn = 0;
+        for (let t = 0; t < px.length; t += 4) if (px[t] | px[t + 1] | px[t + 2]) drawn++;
+        if (drawn > 0 && drawn === last) onBlack = px;  // two frames alike: settled
+        last = drawn;
+    }
+    if (!onBlack) return null;
+    v.backgroundOverride = WHITE;
+    await nextDrawn(v);
+    return { onBlack, onWhite: await nextDrawn(v) };
+}
+
+function fullyCovered(onBlack, onWhite) {  // per pixel: drawn alike on black and on white, i.e. alpha above ~0.99
+    const out = new Uint8Array(onBlack.length / 4);
+    for (let i = 0, t = 0; i < out.length; i++, t += 4) {
+        out[i] = Math.max(onWhite[t] - onBlack[t], onWhite[t + 1] - onBlack[t + 1], onWhite[t + 2] - onBlack[t + 2]) <= 3 ? 1 : 0;
+    }
+    return out;
+}
+
+function meanLinear(px, mask) {  // [r, g, b] linear mean over the mask, and the pixel count
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0, t = 0; i < mask.length; i++, t += 4) {
+        if (!mask[i]) continue;
+        r += SRGB_TO_LIN[px[t]]; g += SRGB_TO_LIN[px[t + 1]]; b += SRGB_TO_LIN[px[t + 2]]; n += 1;
+    }
+    return { mean: n ? [r / n, g / n, b / n] : null, count: n };
+}
+
+async function matchWhiteBalance(v) {  // true if fitted; the viewer then shows what it showed before
+    if (!v.visible || !v.splat || !v.mesh) return false;
+    const kind = v.meshKind, shown = v.showsMesh ? kind : "splat";
+    try {
+        const splat = await captureSplat(v);
+        if (!splat) return false;
+        const splatMask = fullyCovered(splat.onBlack, splat.onWhite);
+        const gain = new THREE.Vector3(1, 1, 1);
+        for (let iteration = 0; iteration < 6; iteration++) {  // the mesh draws at once: refit until stable
+            v.whiteBalance.copy(gain);
+            const meshOnBlack = drawnPixels(v, kind, BLACK);
+            const mask = fullyCovered(meshOnBlack, drawnPixels(v, kind, WHITE));
+            for (let i = 0; i < mask.length; i++) mask[i] &= splatMask[i];
+            const target = meanLinear(splat.onBlack, mask), got = meanLinear(meshOnBlack, mask);
+            if (target.count < 100) { v.whiteBalance.set(1, 1, 1); return false; }  // they hardly overlap
+            const ratio = target.mean.map((t, c) => t / Math.max(got.mean[c], 1e-6));
+            gain.set(gain.x * ratio[0], gain.y * ratio[1], gain.z * ratio[2]);
+            if (ratio.every((r) => Math.abs(r - 1) < 0.005)) break;
+        }
+        v.whiteBalance.copy(gain);
+        return true;
+    } finally {
+        v.backgroundOverride = null;
+        v.showRepresentation(shown);
+        prepareViewer(v);
+    }
+}
+
+function updateWhiteBalanceNote() {  // the gains of the viewers that have any, e.g. "A: R ×0.41  G ×0.45  B ×0.52"
+    const parts = viewers.map((v, i) => [String.fromCharCode(65 + i), v.whiteBalance])
+        .filter(([, g]) => Math.abs(g.x - 1) > 1e-3 || Math.abs(g.y - 1) > 1e-3 || Math.abs(g.z - 1) > 1e-3)
+        .map(([name, g]) => `${name}: R ×${g.x.toFixed(2)}  G ×${g.y.toFixed(2)}  B ×${g.z.toFixed(2)}`);
+    document.getElementById("env-wb-v").textContent = parts.join(" · ");
+    updateMeshBarSummary();
+}
+window.updateWhiteBalanceNote = updateWhiteBalanceNote;
+document.getElementById("env-match-wb").addEventListener("click", async (e) => {
+    const button = e.currentTarget, note = document.getElementById("env-wb-v");
+    if (window.pauseViewerRendering) { note.textContent = "wait for the generation to end"; return; }
+    button.disabled = true;
+    note.textContent = "matching…";
+    let fitted = 0;
+    try {
+        for (const v of viewers) if (await matchWhiteBalance(v)) fitted += 1;  // one viewer at a time
+    } finally {
+        button.disabled = false;
+    }
+    updateWhiteBalanceNote();
+    if (!fitted) note.textContent = "needs a viewer showing both the Gaussians and a mesh";
+});
+document.getElementById("env-reset-wb").addEventListener("click", () => {
+    viewers.forEach((v) => v.whiteBalance.set(1, 1, 1));
+    updateWhiteBalanceNote();
+});
+
+// Single shared render loop drives every viewer created above.
+function animate() {
+    requestAnimationFrame(animate);
+    // Every visible viewer is redrawn on every display refresh, even when nothing moves. When the
+    // server runs on this same Mac, that competes with its MLX sampling for the one GPU: with a
+    // result on screen, a 1-step sample went from ~2.4 s to 6 s+. So skip drawing while such a
+    // generation is in flight (generateBtn.onclick sets this only for models on the server Mac's
+    // own GPU); the new result is drawn once it ends.
+    if (window.pauseViewerRendering) return;
+    editor.update();  // after an edit: the radiance, once (each renderer's PMREM follows in environmentFor)
+    const meshViewer = viewers.find((v) => v.visible && v.showsMesh);
+    if (meshViewer && meshState.mode === "pbr") {  // the editor marks the camera's direction on its map
+        const d = meshViewer.camera.position.clone().sub(meshViewer.controls.target).normalize();
+        const key = d.toArray().map((x) => x.toFixed(3)).join();
+        if (key !== lastCameraKey) {
+            lastCameraKey = key;
+            editor.setCamera([d.x, d.y, d.z]);
+        }
+    }
+    for (const viewer of viewers) {
+        if (!viewer.visible) continue;  // collapsed column: nothing on screen to draw
+        prepareViewer(viewer);
+        viewer.controls.update();
+        viewer.renderer.render(viewer.scene, viewer.camera);
+        if (viewer.onDrawn) { const done = viewer.onDrawn; viewer.onDrawn = null; done(); }
+
+        // Sync axis camera orientation with the main camera
+        viewer.axisCamera.position.set(0, 0, 3);
+        viewer.axisCamera.position.applyQuaternion(viewer.camera.quaternion);
+        viewer.axisCamera.lookAt(0, 0, 0);
+        viewer.axisRenderer.render(viewer.axisScene, viewer.axisCamera);
+    }
+}
+animate();
+
+// Everything initPanels() needs from this module now exists; let it build the panels.
+window.resolveViewerModuleReady();
+    </script>
+</body>
+</html>

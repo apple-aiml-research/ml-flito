@@ -1,0 +1,1992 @@
+<!DOCTYPE html>
+<!--
+  For licensing see accompanying LICENSE file.
+  Copyright (C) 2026 Apple Inc. All Rights Reserved.
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LiTo - Comparison</title>
+    <!-- Styles forked from demos/flito/templates/index_flito.html; comparison-specific additions at the end. -->
+    <style>
+        :root {
+            /* Dark theme (default) */
+            --bg-primary: #000000;
+            --bg-secondary: #1c1c1e;
+            --bg-tertiary: #2c2c2e;
+            --bg-elevated: rgba(28, 28, 30, 0.8);
+            --text-primary: #ffffff;
+            --text-secondary: #98989d;
+            --border-color: rgba(255, 255, 255, 0.1);
+            --accent: #0a84ff;
+            --accent-hover: #409cff;
+            --success: #30d158;
+            --success-bg: rgba(48, 209, 88, 0.15);
+            --success-text: #30d158;
+            --viewer-bg: #000000;
+        }
+        [data-theme="light"] {
+            --bg-primary: #f5f5f7;
+            --bg-secondary: #ffffff;
+            --bg-tertiary: #f5f5f7;
+            --bg-elevated: rgba(255, 255, 255, 0.8);
+            --text-primary: #1d1d1f;
+            --text-secondary: #86868b;
+            --border-color: rgba(0, 0, 0, 0.04);
+            --accent: #007aff;
+            --accent-hover: #0066d6;
+            --success: #34c759;
+            --success-bg: linear-gradient(135deg, #d1f5d3 0%, #c8f0ca 100%);
+            --success-text: #1d7a2f;
+            --viewer-bg: #f5f5f7;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 40px 24px;
+            -webkit-font-smoothing: antialiased;
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+        .header {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            margin-bottom: 8px;
+        }
+        h1 {
+            text-align: center;
+            color: var(--text-primary);
+            font-weight: 700;
+            font-size: 2.5em;
+            letter-spacing: -0.02em;
+        }
+        .theme-toggle {
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+        }
+        .theme-toggle-label {
+            font-size: 0.8125em;
+            font-weight: 500;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .theme-toggle-track {
+            width: 52px;
+            height: 28px;
+            background: var(--bg-tertiary);
+            border-radius: 14px;
+            position: relative;
+            transition: background 0.3s ease;
+            border: 1px solid var(--border-color);
+        }
+        .theme-toggle-track::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 20px;
+            height: 20px;
+            background: var(--text-primary);
+            border-radius: 50%;
+            transition: transform 0.3s ease, background 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+        [data-theme="light"] .theme-toggle-track::after {
+            transform: translateX(24px);
+        }
+        .theme-toggle:hover .theme-toggle-track {
+            background: var(--bg-secondary);
+        }
+        .subtitle {
+            text-align: center;
+            color: var(--text-secondary);
+            margin-bottom: 40px;
+            font-size: 1.125em;
+            font-weight: 400;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+        /* At most 4 panels per line; extra panels wrap onto new lines at the same width. auto-fit
+           collapses unused tracks, so 1-3 visible panels still share the full width. */
+        .output-row {
+            --output-gap: 24px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(max(320px, (100% - 3 * var(--output-gap)) / 4), 1fr));
+            gap: var(--output-gap);
+        }
+        .panel {
+            background: var(--bg-elevated);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 28px;
+            flex: 1 1 400px;
+            min-width: 0;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border-color);
+            transition: background 0.3s ease, border-color 0.3s ease;
+        }
+        /* Portrait orientation: stack columns vertically */
+        @media (max-aspect-ratio: 4/3) {
+            .output-row {
+                grid-template-columns: 1fr;
+            }
+            .panel {
+                flex: 1 1 auto;
+            }
+        }
+        /* Very tall screens (phones): additional adjustments */
+        @media (max-aspect-ratio: 3/4) {
+            body {
+                padding: 20px 16px;
+            }
+            .panel {
+                padding: 20px;
+                border-radius: 16px;
+            }
+            h1 {
+                font-size: 1.75em;
+            }
+            .subtitle {
+                font-size: 1em;
+                margin-bottom: 24px;
+            }
+            .theme-toggle-label {
+                display: none;
+            }
+            .preview-row {
+                flex-direction: column;
+                gap: 12px;
+            }
+            .image-preview {
+                height: 120px;
+            }
+            .viewer-container {
+                height: 50vh;
+            }
+        }
+        .panel h2 {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+            font-size: 1.25em;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+        }
+        .input-group { margin-bottom: 20px; }
+        .model-settings { margin-top: 20px; }
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-primary);
+            font-size: 0.9375em;
+            font-weight: 500;
+        }
+        .input-group input[type="file"] {
+            width: 100%;
+            padding: 12px 16px;
+            background: var(--bg-tertiary);
+            border: none;
+            border-radius: 12px;
+            color: var(--text-primary);
+            cursor: pointer;
+            font-size: 0.9375em;
+            transition: background 0.2s ease;
+        }
+        .input-group input[type="file"]:hover { background: var(--bg-secondary); }
+        .input-group input[type="range"] {
+            width: 100%;
+            margin-top: 8px;
+            height: 6px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            border-radius: 3px;
+            outline: none;
+        }
+        .input-group input[type="range"]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            background: var(--text-secondary);
+            border-radius: 3px;
+            opacity: 0.4;
+        }
+        .input-group input[type="range"]::-moz-range-track {
+            width: 100%;
+            height: 6px;
+            background: var(--text-secondary);
+            border-radius: 3px;
+            opacity: 0.4;
+        }
+        .input-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: var(--accent);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0, 122, 255, 0.3);
+            margin-top: -7px;
+        }
+        .input-group input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: var(--accent);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0, 122, 255, 0.3);
+            border: none;
+        }
+        .input-group .value {
+            float: right;
+            color: var(--accent);
+            font-weight: 600;
+        }
+        .input-group select {
+            width: 100%;
+            padding: 10px 12px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 0.9375em;
+            cursor: pointer;
+        }
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .checkbox-group input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            accent-color: var(--accent);
+            border-radius: 6px;
+        }
+        .checkbox-group label {
+            cursor: pointer;
+            font-size: 0.9375em;
+            color: var(--text-primary);
+            font-weight: 400;
+        }
+        .preview-row {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .preview-col { flex: 1; }
+        .preview-col .label {
+            font-size: 0.75em;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            font-weight: 600;
+        }
+        .image-preview {
+            width: 100%;
+            height: 150px;
+            background: var(--bg-tertiary);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            transition: background 0.3s ease, border-color 0.3s ease, transform 0.2s ease;
+            border: 2px dashed transparent;
+        }
+        .image-preview.drop-zone {
+            cursor: pointer;
+        }
+        .image-preview.drag-over {
+            border-color: var(--accent);
+            background: var(--bg-secondary);
+            transform: scale(1.02);
+        }
+        .image-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        .image-preview .placeholder { color: var(--text-secondary); font-size: 0.875em; text-align: center; padding: 10px; }
+        button {
+            width: 100%;
+            padding: 14px 20px;
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 14px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            letter-spacing: -0.01em;
+        }
+        button:hover { background: var(--accent-hover); transform: scale(0.98); }
+        button:active { transform: scale(0.96); }
+        button:disabled {
+            background: var(--text-secondary);
+            cursor: not-allowed;
+            transform: none;
+        }
+        .viewer-container {
+            width: 100%;
+            height: 420px;
+            background: var(--viewer-bg);
+            border-radius: 16px;
+            overflow: hidden;
+            transition: background 0.3s ease, border-color 0.3s ease, transform 0.2s ease;
+            border: 2px dashed transparent;
+            position: relative;
+        }
+        .viewer-container.drag-over {
+            border-color: var(--accent);
+            transform: scale(1.01);
+        }
+        .viewer-container canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .viewer-container img.reference-img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: none;
+        }
+        .viewer-container .viewer-btn {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background: var(--bg-elevated);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+            transition: all 0.2s ease;
+            padding: 0;
+        }
+        .viewer-container .viewer-btn::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 6px 10px;
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            font-size: 0.75em;
+            font-weight: 500;
+            border-radius: 6px;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            margin-bottom: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+        .viewer-container .viewer-btn:hover::after {
+            opacity: 1;
+        }
+        .viewer-container .viewer-btn:hover {
+            transform: scale(1.05);
+        }
+        .viewer-container .viewer-btn:active {
+            transform: scale(0.95);
+        }
+        .viewer-container .viewer-btn svg {
+            width: 20px;
+            height: 20px;
+            color: var(--text-primary);
+        }
+        .viewer-container .recenter-btn {
+            bottom: 16px;
+            right: 16px;
+        }
+        .viewer-container .fullscreen-btn {
+            bottom: 16px;
+            right: 64px;
+        }
+        .viewer-container .fullscreen-btn .icon-collapse {
+            display: none;
+        }
+        /* Fullscreen styles */
+        .viewer-container:fullscreen,
+        .viewer-container:-webkit-full-screen {
+            width: 100vw;
+            height: 100vh;
+            border-radius: 0;
+            background: var(--viewer-bg);
+        }
+        .viewer-container:fullscreen .fullscreen-btn .icon-expand,
+        .viewer-container:-webkit-full-screen .fullscreen-btn .icon-expand {
+            display: none;
+        }
+        .viewer-container:fullscreen .fullscreen-btn .icon-collapse,
+        .viewer-container:-webkit-full-screen .fullscreen-btn .icon-collapse {
+            display: block;
+        }
+        .axisWidget {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 100px;
+            height: 100px;
+            pointer-events: none;
+        }
+        .viewer-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-secondary);
+            font-size: 0.9375em;
+            text-align: center;
+            padding: 20px;
+        }
+        .progress-container {
+            margin-top: 20px;
+            display: none;
+        }
+        .progress-container.active { display: block; }
+        .progress-step {
+            display: flex;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .progress-step:last-child { border-bottom: none; }
+        .progress-step .icon {
+            width: 26px;
+            height: 26px;
+            margin-right: 14px;
+            border-radius: 50%;
+            background: var(--bg-tertiary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75em;
+            color: var(--text-secondary);
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        .progress-step.active .icon {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(0, 122, 255, 0.3);
+        }
+        .progress-step.done .icon {
+            background: var(--success);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(52, 199, 89, 0.3);
+        }
+        .progress-step .name {
+            flex: 1;
+            color: var(--text-secondary);
+            font-size: 0.9375em;
+            transition: color 0.2s ease;
+        }
+        .progress-step.active .name { color: var(--text-primary); font-weight: 500; }
+        .progress-step.done .name { color: var(--text-primary); }
+        .progress-step .time {
+            color: var(--success);
+            font-weight: 600;
+            font-size: 0.875em;
+        }
+        .total-time {
+            margin-top: 16px;
+            padding: 14px;
+            background: var(--success-bg);
+            border-radius: 12px;
+            text-align: center;
+            color: var(--success-text);
+            font-size: 0.9375em;
+            font-weight: 500;
+            display: none;
+        }
+        .total-time.active { display: block; }
+        .download-btn {
+            margin-top: 16px;
+            background: var(--bg-tertiary);
+            color: var(--accent);
+            border: none;
+            text-decoration: none;
+            display: none;
+            text-align: center;
+            padding: 14px 20px;
+            border-radius: 14px;
+            font-weight: 600;
+            font-size: 1em;
+            transition: all 0.2s ease;
+        }
+        .download-btn:hover { background: var(--bg-secondary); }
+        .download-btn.active { display: block; }
+        .format-toggle {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+            background: var(--bg-tertiary);
+            padding: 4px;
+            border-radius: 12px;
+        }
+        .format-btn {
+            flex: 1;
+            padding: 10px 16px;
+            background: transparent;
+            color: var(--text-secondary);
+            border: none;
+            border-radius: 10px;
+            font-size: 0.875em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .format-btn:hover { color: var(--text-primary); }
+        .format-btn.active {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        }
+        .advanced-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            margin-bottom: 8px;
+            background: var(--bg-tertiary);
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 0.9375em;
+            font-weight: 500;
+            color: var(--text-secondary);
+            transition: all 0.2s ease;
+        }
+        .advanced-toggle:hover {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+        .advanced-toggle.open {
+            color: var(--text-primary);
+            margin-bottom: 0;
+            border-radius: 12px 12px 0 0;
+        }
+        .advanced-toggle .chevron {
+            width: 18px;
+            height: 18px;
+            transition: transform 0.2s ease;
+        }
+        .advanced-toggle.open .chevron {
+            transform: rotate(180deg);
+        }
+        .advanced-settings {
+            display: none;
+            padding: 16px;
+            background: var(--bg-tertiary);
+            border-radius: 0 0 12px 12px;
+            margin-bottom: 20px;
+        }
+        .advanced-settings.open {
+            display: block;
+        }
+        .advanced-settings .input-group {
+            margin-bottom: 0;
+        }
+        /* A control setting that the panel's current inference mode ignores (CFG scale and the ODE
+           solver are only consumed by flow matching), dimmed rather than hidden so the recorded
+           recipe value stays readable. */
+        .setting-unused { opacity: 0.4; }
+        /* Column visibility bar: ONE ROW PER COLUMN. The checkpoint name cell absorbs every spare
+           pixel and the toggles sit in fixed-width cells pinned to the right, so they stack into
+           aligned columns under the header and the name gets the whole rest of the width. Hiding a
+           column sets .collapsed (display:none), which drops it out of the .output-row grid so the
+           remaining panels reflow (max 4 per line). */
+        .model-bar {
+            display: flex;
+            flex-direction: column;
+            padding: 4px 22px 10px;
+            background: var(--bg-elevated);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+        }
+        .model-bar-head,
+        .model-chip {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .model-bar-head {
+            padding: 12px 0 10px;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            user-select: none;
+            transition: color 0.2s ease;
+        }
+        .model-bar-head:hover .model-bar-title,
+        .model-bar-head:hover .chevron { color: var(--text-primary); }
+        /* Disclosure chevron sits on the LEFT of the title, not the right as in .advanced-toggle:
+           the right edge is reserved for the Show/Generate cells, and an extra trailing cell here
+           would knock the header out of alignment with the rows below. */
+        .model-bar .chevron {
+            width: 16px;
+            height: 16px;
+            flex: 0 0 auto;
+            color: var(--text-secondary);
+            transform: rotate(-90deg);
+            transition: transform 0.2s ease, color 0.2s ease;
+        }
+        .model-bar.open .chevron { transform: rotate(0deg); }
+        /* Folded: the rows and their column headings go, and the summary takes over reporting the
+           state they were showing — folding must not hide the fact that a model is excluded. */
+        .model-bar:not(.open) { padding-bottom: 4px; }
+        .model-bar:not(.open) .model-chip,
+        .model-bar:not(.open) .model-col-head { display: none; }
+        .model-bar:not(.open) .model-bar-head { border-bottom: none; }
+        .model-bar.open .model-bar-summary { display: none; }
+        .model-bar-summary {
+            flex: 0 0 auto;
+            font-size: 0.8125em;
+            font-weight: 500;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+        .model-chip {
+            padding: 9px 0;
+            border-bottom: 1px solid var(--border-color);
+            transition: opacity 0.2s ease;
+        }
+        .model-chip:last-child { border-bottom: none; }
+        .model-chip.column-hidden { opacity: 0.45; }
+        /* min-width:0 is what actually lets the name cell ellipsis instead of forcing the row
+           wider than the bar. */
+        .model-bar-title,
+        .model-chip-label {
+            flex: 1 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .model-bar-title {
+            font-size: 0.75em;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        .model-chip-label {
+            font-size: 0.875em;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+        /* Header cells and toggle cells share one width so the checkboxes line up in columns. */
+        .model-col-head,
+        .model-chip-toggle {
+            flex: 0 0 78px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .model-col-head {
+            font-size: 0.6875em;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+        .model-chip-toggle {
+            cursor: pointer;
+            user-select: none;
+        }
+        .model-chip-toggle input[type="checkbox"] {
+            width: 17px;
+            height: 17px;
+            cursor: pointer;
+            accent-color: var(--accent);
+        }
+        /* The Generate cell on the masked-input row: nothing to generate there, so the cell holds a
+           muted dash purely to keep the column alignment. */
+        .model-chip-toggle.toggle-na {
+            cursor: default;
+            color: var(--text-secondary);
+            opacity: 0.4;
+            font-size: 0.875em;
+        }
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .panel-header h2 {
+            margin-bottom: 0;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .panel-hide-btn {
+            width: 32px;
+            height: 32px;
+            flex: 0 0 auto;
+            padding: 0;
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .panel-hide-btn:hover {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            transform: none;
+        }
+        .panel-hide-btn:active { transform: scale(0.92); }
+        .panel-hide-btn svg { width: 17px; height: 17px; }
+        .panel.collapsed { display: none; }
+        /* ---- comparison demo additions (index_compare.html) ---- */
+        /* Square viewers: with the viewer FoV set to the conditioning camera's, "Reset view" then shows
+           exactly the input framing (the LiTo crop), which is what the reference column displays. */
+        .viewer-container { height: auto; aspect-ratio: 1 / 1; }
+        .panel { flex: 1 1 320px; padding: 20px; }
+        .family-badge {
+            display: inline-block;
+            font-size: 0.7em;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            padding: 2px 8px;
+            border-radius: 6px;
+            margin-right: 8px;
+            vertical-align: middle;
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
+        }
+        .family-badge.lito { color: var(--accent); }
+        .panel-sub { color: var(--text-secondary); font-size: 0.8em; margin: -12px 0 14px; }
+        /* One line each, full text on hover: a long checkpoint name / metadata must not push one
+           panel's viewer lower than its neighbours' (the viewers are compared side by side). */
+        .output-row .panel > h2, .output-row .panel > .panel-sub {
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .row .input-group { flex: 1 1 90px; margin-bottom: 12px; }
+        .input-group input[type="number"] {
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            font-size: 0.9em;
+        }
+        .section-title {
+            font-size: 0.75em;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+            margin: 16px 0 8px;
+        }
+        .rot-row { display: grid; grid-template-columns: 44px 1fr 64px 34px 34px; gap: 6px; align-items: center; margin-bottom: 6px; }
+        .rot-row label { font-size: 0.8em; color: var(--text-secondary); }
+        .rot-row input[type="range"] { width: 100%; }
+        .rot-row input[type="number"] {
+            width: 100%;
+            padding: 4px 6px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            font-size: 0.8em;
+        }
+        .small-btn { padding: 4px 0; font-size: 0.75em; border-radius: 8px; width: 100%; }
+        .small-btn.secondary, button.secondary { background: var(--bg-tertiary); color: var(--text-primary); }
+        .status-line { font-size: 0.8em; color: var(--text-secondary); margin-top: 10px; min-height: 1.2em; white-space: pre-line; }
+        .status-line.error { color: #ff453a; }
+        .status-line.busy::before { content: "⏳ "; }
+        .inline-check { display: flex; gap: 8px; align-items: center; font-size: 0.85em; color: var(--text-primary); }
+        .inline-check input { width: 16px; height: 16px; accent-color: var(--accent); }
+        .top-controls { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin: 12px 0 16px; }
+        .mask-note { font-size: 0.8em; color: var(--text-secondary); margin-top: -8px; margin-bottom: 12px; }
+        .viewer-container { aspect-ratio: var(--figure-aspect, 1); }
+        .render-result { border-top: 1px solid var(--border-color); padding-top: 12px; margin-top: 12px; }
+        .render-result .result-head { display: flex; gap: 12px; align-items: center; font-size: 0.85em; flex-wrap: wrap; }
+        .render-result .result-head .rid { font-family: ui-monospace, monospace; color: var(--text-secondary); }
+        .render-result .result-head button { width: auto; padding: 4px 10px; }
+        .render-grid { display: grid; gap: 8px; margin-top: 12px; }
+        .render-grid .cell { text-align: center; font-size: 0.75em; color: var(--text-secondary); }
+        .render-grid img {
+            width: 100%; border-radius: 8px; display: block;
+            background-color: #ddd;
+            background-image: linear-gradient(45deg, #bbb 25%, transparent 25%), linear-gradient(-45deg, #bbb 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #bbb 75%), linear-gradient(-45deg, transparent 75%, #bbb 75%);
+            background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+        }
+        .render-grid .head { font-weight: 600; color: var(--text-primary); align-self: center; }
+        .render-grid video { width: 100%; border-radius: 8px; display: block; background: #000; }
+        .input-group input[type="color"] { width: 100%; height: 36px; padding: 2px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-tertiary); }
+    </style>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.174.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.174.0/examples/jsm/",
+            "@sparkjsdev/spark": "https://cdn.jsdelivr.net/npm/@sparkjsdev/spark@0.1.10/dist/spark.module.js"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div class="header">
+        <h1>LiTo · Comparison</h1>
+        <div class="theme-toggle" id="themeToggle" title="Toggle theme">
+            <span class="theme-toggle-label">Theme</span>
+            <div class="theme-toggle-track"></div>
+        </div>
+    </div>
+    <p class="subtitle">LiTo checkpoints vs SAM3D-distilled vs MDT-dist, in LiTo's frame (z-up, input camera at +x)</p>
+
+    <div class="container" id="container">
+        <div class="panel">
+            <h2>Input</h2>
+            <div class="row">
+                <div class="input-group">
+                    <label>Image</label>
+                    <input type="file" id="imageInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+                </div>
+                <div class="input-group">
+                    <label>Mask (optional)</label>
+                    <input type="file" id="maskInput" accept=".png,image/png">
+                </div>
+            </div>
+            <p class="mask-note">Mask priority: uploaded mask → the image's own alpha → background removal.</p>
+
+            <div class="preview-row">
+                <div class="preview-col">
+                    <div class="label">Original</div>
+                    <div class="image-preview drop-zone" id="originalPreview">
+                        <span class="placeholder">Drop image here<br>or use the file picker</span>
+                    </div>
+                </div>
+                <div class="preview-col">
+                    <div class="label">Masked (SAM3D / MDT input)</div>
+                    <div class="image-preview" id="fullPreview"><span class="placeholder">No image</span></div>
+                </div>
+                <div class="preview-col">
+                    <div class="label">LiTo crop (alignment target)</div>
+                    <div class="image-preview" id="litoPreview"><span class="placeholder">No image</span></div>
+                </div>
+            </div>
+            <div class="status-line" id="preprocessStatus"></div>
+
+            <div class="advanced-toggle" id="advancedToggle">
+                <span>Advanced Settings</span>
+                <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+            </div>
+            <div class="advanced-settings" id="advancedSettings">
+                <div class="checkbox-group">
+                    <input type="checkbox" id="removeBgCheckbox" checked>
+                    <label for="removeBgCheckbox">Remove background when there is no mask</label>
+                </div>
+                <div class="input-group" title="Exponent on the background-removal alpha: >1 tightens soft edges, <1 widens them">
+                    <label for="alphaPower">Alpha power (rembg mask) <span class="value" id="alphaPowerValue">1.00</span></label>
+                    <input type="range" id="alphaPower" min="0.25" max="4" step="0.05" value="1">
+                </div>
+                <div class="input-group" title="Logit scale k on the background-removal alpha, a <- sigmoid(k * logit(a)): 1 = unchanged, larger pushes the mask toward binary (threshold 0.5)">
+                    <label for="alphaSharpness">Alpha sharpness (rembg mask) <span class="value" id="alphaSharpnessValue">1.0</span></label>
+                    <input type="range" id="alphaSharpness" min="1" max="20" step="0.5" value="1">
+                </div>
+                <div class="input-group" title="Fuse the mask with one from the 180-degree-rotated image to cancel the matting model's top-left bias (2x background-removal time)">
+                    <label for="rotationMaskFusion">Rotation mask fusion (rembg mask)</label>
+                    <select id="rotationMaskFusion">
+                        <option value="none">None (single pass)</option>
+                        <option value="average">Average (keeps thin strands)</option>
+                        <option value="min" selected>Min (tighter edges, erodes strands)</option>
+                    </select>
+                </div>
+                <div class="checkbox-group" title="Re-estimate edge colors so they carry no background color (rembg or uploaded mask; slower)">
+                    <input type="checkbox" id="decontaminateCheckbox">
+                    <label for="decontaminateCheckbox">Decontaminate edge colors</label>
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="keepOpticalAxis" checked>
+                    <label for="keepOpticalAxis">Keep optical axis when cropping (LiTo)</label>
+                </div>
+                <div class="input-group">
+                    <label>Fill ratio (LiTo crop) <span class="value" id="fillRatioValue">0.80</span></label>
+                    <input type="range" id="fillRatio" min="0.4" max="1.0" step="0.05" value="0.8">
+                </div>
+            </div>
+
+            <div class="top-controls">
+                <label class="inline-check" title="Center every object on its confident gaussians and scale it to unit size. Keeps orientation; discards the fitted size / position.">
+                    <input type="checkbox" id="normalizeCheckbox"> Normalize to unit size
+                </label>
+                <span class="status-line" id="cameraInfo" style="margin: 0;"></span>
+            </div>
+            <button type="button" id="generateBtn" disabled>Generate</button>
+        </div>
+
+        <div class="panel" id="renderPanel">
+            <h2>Figure render</h2>
+            <p class="panel-sub">"Render current view" renders every generated panel from the camera you are looking at
+                (all viewers are synced), exactly as each panel shows it (alignment, normalization, manual rotation /
+                scale / translation), to one transparent PNG per panel under the session's <code>renders/</code>.</p>
+            <div class="row">
+                <div class="input-group" style="flex: 3 1 200px;"><label>Name (optional)</label><input type="text" id="renderName" placeholder="e.g. back-left"
+                    style="width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-tertiary); color: var(--text-primary);"></div>
+                <div class="input-group"><label>Width (px)</label><input type="number" id="renderWidth" min="16" max="8192" value="518"></div>
+                <div class="input-group"><label>Height (px)</label><input type="number" id="renderHeight" min="16" max="8192" value="518"></div>
+                <div class="input-group" style="flex: 2 1 200px;"><label>&nbsp;</label><button type="button" id="renderBtn" disabled>Render current view</button></div>
+            </div>
+            <div class="row" title="One full turn of the current camera about the up axis through the orbit target (distance and elevation kept), every panel as shown, one MP4 per panel under the session's videos/.">
+                <div class="input-group"><label>Frames</label><input type="number" id="videoFrames" min="2" max="360" value="120"></div>
+                <div class="input-group"><label>FPS</label><input type="number" id="videoFps" min="1" max="120" value="30"></div>
+                <div class="input-group"><label>Direction</label><select id="videoDirection"><option value="false">Counter-clockwise</option><option value="true">Clockwise</option></select></div>
+                <div class="input-group"><label>Background</label><input type="color" id="videoBackground" value="#ffffff"></div>
+                <div class="input-group" style="flex: 2 1 200px;"><label>&nbsp;</label><button type="button" id="videoBtn" disabled>Render 360° video</button></div>
+            </div>
+            <p class="mask-note">The viewers take the render's aspect ratio, so what you see is what gets rendered. The 360° video
+                starts at the current view and orbits the up axis through the orbit target (direction seen from above).</p>
+            <div class="status-line" id="renderStatus"></div>
+            <div id="renderResults"></div>
+        </div>
+
+        <div class="output-row" id="outputPanels">
+            <div class="panel reference-panel" id="referencePanel">
+                <h2>Input view</h2>
+                <p class="panel-sub" title='The LiTo crop. "Reset view" in any viewer shows the same framing.'>The LiTo crop. "Reset view" in any viewer shows the same framing.</p>
+                <div class="viewer-container">
+                    <img class="reference-img" id="referenceImage" alt="LiTo crop" style="display: none;">
+                    <div class="viewer-placeholder" id="referencePlaceholder">Upload an image</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <template id="outputPanelTemplate">
+        <div class="panel output-panel">
+            <h2 class="output-title"><span class="family-badge"></span><span class="title-text"></span></h2>
+            <p class="panel-sub"></p>
+            <div class="viewer-container">
+                <canvas></canvas>
+                <div class="viewer-placeholder">Generated result will appear here</div>
+                <button class="viewer-btn fullscreen-btn" data-tooltip="Fullscreen" style="display: none;">
+                    <svg class="icon-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline>
+                        <line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line>
+                    </svg>
+                    <svg class="icon-collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline>
+                        <line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line>
+                    </svg>
+                </button>
+                <button class="viewer-btn recenter-btn" data-tooltip="Reset view (input camera)" style="display: none;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"></circle><path d="M3 12h3m12 0h3M12 3v3m0 12v3"></path>
+                    </svg>
+                </button>
+                <div class="axisWidget"></div>
+            </div>
+            <div class="status-line slot-status"></div>
+
+            <div class="section-title">Sampling</div>
+            <label class="inline-check" title="Include this slot in the next Generate run">
+                <input type="checkbox" class="gen-check" checked> Include in Generate
+            </label>
+            <div class="row" style="margin-top: 10px;">
+                <div class="input-group"><label>Steps</label><input type="number" class="steps-input" min="1" max="100"></div>
+                <div class="input-group"><label>Seed</label><input type="number" class="seed-input" value="42"></div>
+                <div class="input-group lito-only cfg-group"><label>CFG</label><input type="number" class="cfg-input" min="0" max="10" step="0.1"></div>
+            </div>
+            <div class="row lito-only">
+                <div class="input-group">
+                    <label>Inference mode</label>
+                    <select class="inference-mode">
+                        <option value="flow_matching">Flow Matching</option>
+                        <option value="meanflow">Mean Flow</option>
+                    </select>
+                </div>
+                <div class="input-group ode-group">
+                    <label>ODE solver</label>
+                    <select class="ode-method"><option value="heun">Heun</option><option value="euler">Euler</option></select>
+                </div>
+            </div>
+
+            <div class="section-title">Placement</div>
+            <div class="input-group align-group">
+                <label>Alignment mode</label>
+                <select class="align-select"></select>
+            </div>
+
+            <div class="section-title">Manual rotation, scale &amp; translation (LiTo axes, about the object center)</div>
+            <div class="rot-rows"></div>
+            <div class="rot-row scale-row" title="Uniform scale about the object center; the slider is logarithmic (0.25x - 4x)">
+                <label>scale</label>
+                <input type="range" class="scale-slider" min="-2" max="2" step="0.01" value="0">
+                <input type="number" class="scale-box" min="0.05" max="20" step="0.01" value="1">
+                <button type="button" class="small-btn secondary scale-down" title="÷1.1">÷1.1</button>
+                <button type="button" class="small-btn secondary scale-up" title="×1.1">×1.1</button>
+            </div>
+            <div class="trans-rows"></div>
+            <button type="button" class="small-btn secondary rot-reset" style="margin-top: 4px;">Reset rotation, scale &amp; translation</button>
+
+            <a class="download-btn spz-link" href="#" download>Download SPZ</a>
+        </div>
+    </template>
+
+    <template id="transRowTemplate">
+        <div class="rot-row">
+            <label></label>
+            <input type="range" min="-1" max="1" step="0.005" value="0">
+            <input type="number" min="-5" max="5" step="0.01" value="0">
+            <button type="button" class="small-btn secondary minus" title="−0.05">−.05</button>
+            <button type="button" class="small-btn secondary plus" title="+0.05">+.05</button>
+        </div>
+    </template>
+
+    <template id="rotRowTemplate">
+        <div class="rot-row">
+            <label></label>
+            <input type="range" min="-180" max="180" step="1" value="0">
+            <input type="number" min="-180" max="180" step="1" value="0">
+            <button type="button" class="small-btn secondary minus90" title="-90°">−90</button>
+            <button type="button" class="small-btn secondary plus90" title="+90°">+90</button>
+        </div>
+    </template>
+
+    <script>
+        // ---------------------------------------------------------------- theme
+        const themeToggle = document.getElementById('themeToggle');
+        function getTheme() { return localStorage.getItem('theme') || 'dark'; }
+        function setTheme(theme) {
+            if (theme === 'light') document.documentElement.setAttribute('data-theme', 'light');
+            else document.documentElement.removeAttribute('data-theme');
+            localStorage.setItem('theme', theme);
+        }
+        setTheme(getTheme());
+        themeToggle.onclick = function() {
+            setTheme(getTheme() === 'dark' ? 'light' : 'dark');
+            panels.forEach(p => p.viewerApi.updateBackground());
+        };
+
+        // ---------------------------------------------------------------- state
+        const $ = id => document.getElementById(id);
+        const imageInput = $('imageInput'), maskInput = $('maskInput');
+        const originalPreview = $('originalPreview'), fullPreview = $('fullPreview'), litoPreview = $('litoPreview');
+        const preprocessStatus = $('preprocessStatus'), cameraInfo = $('cameraInfo');
+        const removeBgCheckbox = $('removeBgCheckbox'), keepOpticalAxis = $('keepOpticalAxis');
+        const fillRatio = $('fillRatio'), fillRatioValue = $('fillRatioValue');
+        const alphaPower = $('alphaPower'), alphaPowerValue = $('alphaPowerValue');
+        const alphaSharpness = $('alphaSharpness'), alphaSharpnessValue = $('alphaSharpnessValue');
+        const rotationMaskFusion = $('rotationMaskFusion'), decontaminateCheckbox = $('decontaminateCheckbox');
+        const normalizeCheckbox = $('normalizeCheckbox');
+        const generateBtn = $('generateBtn');
+        const outputRow = $('outputPanels');
+        const referenceImage = $('referenceImage'), referencePlaceholder = $('referencePlaceholder');
+
+        let config = null;           // /config
+        let currentFile = null;
+        let currentMask = null;
+        let sessionId = null;        // /preprocess result; generations and alignments hang off it
+        const panels = new Map();    // slot_id -> panel state
+
+        const FAMILY_LABEL = { lito: 'LiTo', sam3d: 'SAM3D', trellis: 'TRELLIS' };
+        // The TRELLIS pipeline serves two models; name the one this slot runs.
+        const VARIANT_LABEL = { mdt_dist: 'MDT-dist', trellis: 'TRELLIS' };
+        const ALIGN_LABEL = {
+            none: 'none (canonical, no fit)',
+            pose_rot: 'pose_rot (predicted rotation, no fit)',
+            fit: 'fit (predicted rotation + size/position fit)',
+            search: 'search (yaw/pitch search + size/position fit)',
+            search_fit: 'search_fit (search + full refine)',
+        };
+        // R_user = Rz(yaw) Ry(pitch) Rx(roll), about LiTo world z / y / x through the pivot.
+        const ROT_AXES = [['yaw', 'yaw (z)'], ['pitch', 'pitch (y)'], ['roll', 'roll (x)']];
+        // Manual translation t, LiTo world units, applied after rotation / scale: X_view = s R (X - p) + p + t.
+        const TRANS_AXES = [['tx', 'x'], ['ty', 'y'], ['tz', 'z (up)']];
+
+        function normalizeMode() { return normalizeCheckbox.checked ? 'unit_extent' : 'none'; }
+
+        function setStatus(panel, text, kind) {
+            panel.statusEl.textContent = text || '';
+            panel.statusEl.className = 'status-line slot-status' + (kind ? ' ' + kind : '');
+        }
+
+        // ---------------------------------------------------------------- panels
+        function buildPanel(slot) {
+            const node = $('outputPanelTemplate').content.firstElementChild.cloneNode(true);
+            node.dataset.slotId = slot.slot_id;
+            const badge = node.querySelector('.family-badge');
+            badge.textContent = slot.slot_id.toUpperCase() + ' · ' + (VARIANT_LABEL[slot.variant] || FAMILY_LABEL[slot.family] || slot.family);
+            badge.classList.add(slot.family === 'lito' ? 'lito' : 'baseline');
+            node.querySelector('.title-text').textContent = slot.display_name;
+            node.querySelector('.output-title').title = badge.textContent + '  ' + slot.display_name;
+            const idParts = [slot.checkpoint_name];
+            if (slot.iteration !== null && slot.iteration !== undefined) idParts.push('iter ' + slot.iteration);
+            if (slot.multi_sampler) idParts.push('sampler ' + slot.multi_sampler);
+            idParts.push(slot.device);
+            const sub = node.querySelector('.panel-sub');
+            sub.textContent = idParts.filter(Boolean).join(' · ');
+            sub.title = idParts.filter(Boolean).join('\n');
+            outputRow.appendChild(node);
+
+            const panel = {
+                slot,
+                root: node,
+                viewerApi: window.createViewerForPanel(node),
+                statusEl: node.querySelector('.slot-status'),
+                genCheck: node.querySelector('.gen-check'),
+                stepsInput: node.querySelector('.steps-input'),
+                seedInput: node.querySelector('.seed-input'),
+                cfgInput: node.querySelector('.cfg-input'),
+                inferenceMode: node.querySelector('.inference-mode'),
+                odeMethod: node.querySelector('.ode-method'),
+                alignSelect: node.querySelector('.align-select'),
+                spzLink: node.querySelector('.spz-link'),
+                rotation: { yaw: 0, pitch: 0, roll: 0 },
+                manualScale: 1,
+                translation: { tx: 0, ty: 0, tz: 0 },
+                transInputs: {},
+                rotInputs: {},
+                pivot: [0, 0, 0],
+                generated: false,
+                busy: false,
+            };
+
+            // sampling defaults from the checkpoint / family
+            panel.stepsInput.value = slot.default_steps;
+            const isLito = slot.family === 'lito';
+            node.querySelectorAll('.lito-only').forEach(el => { el.style.display = isLito ? '' : 'none'; });
+            if (isLito) {
+                panel.cfgInput.value = slot.default_cfg;
+                // The menu offers the EMA samplers only. A plain checkpoint whose own mode is another one (e.g.
+                // `meanflow_noema`) gets that mode as an extra entry, so it still runs as before.
+                const defaultMode = slot.default_inference_mode;
+                if (![...panel.inferenceMode.options].some(o => o.value === defaultMode)) {
+                    panel.inferenceMode.add(new Option(defaultMode, defaultMode));
+                }
+                panel.inferenceMode.value = defaultMode;
+                if (slot.default_ode_sampling_method) panel.odeMethod.value = slot.default_ode_sampling_method;
+                const refresh = () => {
+                    const fm = panel.inferenceMode.value === 'flow_matching';
+                    node.querySelector('.cfg-group').classList.toggle('setting-unused', !fm);
+                    node.querySelector('.ode-group').classList.toggle('setting-unused', !fm);
+                };
+                panel.inferenceMode.onchange = refresh;
+                refresh();
+            }
+
+            // alignment modes
+            slot.align_modes.forEach(mode => {
+                const opt = document.createElement('option');
+                opt.value = mode;
+                opt.textContent = isLito
+                    ? (mode === 'none' ? 'none (as generated, in this frame)' : 'fit (size/position fit to the mask)')
+                    : (ALIGN_LABEL[mode] || mode);
+                panel.alignSelect.appendChild(opt);
+            });
+            panel.alignSelect.value = slot.align_mode;
+            panel.alignSelect.onchange = () => { if (panel.generated) realign(panel); };
+
+            // rotation controls
+            const rotRows = node.querySelector('.rot-rows');
+            ROT_AXES.forEach(([key, label]) => {
+                const row = $('rotRowTemplate').content.firstElementChild.cloneNode(true);
+                row.querySelector('label').textContent = label;
+                const slider = row.querySelector('input[type="range"]');
+                const box = row.querySelector('input[type="number"]');
+                const set = (deg) => {
+                    deg = ((Number(deg) + 180) % 360 + 360) % 360 - 180;  // wrap to [-180, 180)
+                    panel.rotation[key] = deg;
+                    slider.value = deg;
+                    box.value = deg;
+                    applyRotation(panel);
+                };
+                slider.oninput = () => set(slider.value);
+                box.onchange = () => set(box.value);
+                row.querySelector('.minus90').onclick = () => set(panel.rotation[key] - 90);
+                row.querySelector('.plus90').onclick = () => set(panel.rotation[key] + 90);
+                panel.rotInputs[key] = { slider, box };
+                rotRows.appendChild(row);
+            });
+            // scale control: log2 slider, factor box, ÷/×1.1 steps
+            const scaleSlider = node.querySelector('.scale-slider'), scaleBox = node.querySelector('.scale-box');
+            const setScale = (factor) => {
+                factor = Math.min(20, Math.max(0.05, Number(factor) || 1));
+                panel.manualScale = factor;
+                scaleSlider.value = Math.log2(factor);
+                scaleBox.value = factor.toFixed(3);
+                applyRotation(panel);
+            };
+            scaleSlider.oninput = () => setScale(Math.pow(2, Number(scaleSlider.value)));
+            scaleBox.onchange = () => setScale(scaleBox.value);
+            node.querySelector('.scale-down').onclick = () => setScale(panel.manualScale / 1.1);
+            node.querySelector('.scale-up').onclick = () => setScale(panel.manualScale * 1.1);
+            panel.scaleInputs = { slider: scaleSlider, box: scaleBox };
+
+            // translation controls
+            const transRows = node.querySelector('.trans-rows');
+            TRANS_AXES.forEach(([key, label]) => {
+                const row = $('transRowTemplate').content.firstElementChild.cloneNode(true);
+                row.querySelector('label').textContent = label;
+                const slider = row.querySelector('input[type="range"]');
+                const box = row.querySelector('input[type="number"]');
+                const set = (v) => {
+                    v = Math.min(5, Math.max(-5, Number(v) || 0));
+                    panel.translation[key] = v;
+                    slider.value = v;
+                    box.value = v.toFixed(3);
+                    applyRotation(panel);
+                };
+                slider.oninput = () => set(slider.value);
+                box.onchange = () => set(box.value);
+                row.querySelector('.minus').onclick = () => set(panel.translation[key] - 0.05);
+                row.querySelector('.plus').onclick = () => set(panel.translation[key] + 0.05);
+                panel.transInputs[key] = { slider, box };
+                transRows.appendChild(row);
+            });
+
+            node.querySelector('.rot-reset').onclick = () => resetRotation(panel, true);
+            return panel;
+        }
+
+        function resetRotation(panel, post) {
+            ROT_AXES.forEach(([key]) => {
+                panel.rotation[key] = 0;
+                panel.rotInputs[key].slider.value = 0;
+                panel.rotInputs[key].box.value = 0;
+            });
+            panel.manualScale = 1;
+            panel.scaleInputs.slider.value = 0;
+            panel.scaleInputs.box.value = '1.000';
+            TRANS_AXES.forEach(([key]) => {
+                panel.translation[key] = 0;
+                panel.transInputs[key].slider.value = 0;
+                panel.transInputs[key].box.value = '0.000';
+            });
+            panel.viewerApi.setUserTransform(panel.rotation, panel.manualScale, panel.translation);
+            if (post) postRotation(panel);
+        }
+
+        function applyRotation(panel) {
+            panel.viewerApi.setUserTransform(panel.rotation, panel.manualScale, panel.translation);
+            // Debounced: the server only needs the settled value (for session.json / figure renders).
+            clearTimeout(panel.rotTimer);
+            panel.rotTimer = setTimeout(() => postRotation(panel), 300);
+        }
+
+        async function postRotation(panel) {
+            if (!sessionId || !panel.generated) return;
+            const fd = new FormData();
+            fd.append('session_id', sessionId);
+            fd.append('slot_id', panel.slot.slot_id);
+            ROT_AXES.forEach(([key]) => fd.append(key, String(panel.rotation[key])));
+            fd.append('scale', String(panel.manualScale));
+            TRANS_AXES.forEach(([key]) => fd.append(key, String(panel.translation[key])));
+            try {
+                const r = await fetch('./rotation', { method: 'POST', body: fd });
+                if (!r.ok) console.warn('rotation not stored:', await r.text());
+            } catch (e) { console.warn('rotation not stored:', e); }
+        }
+
+        function describeView(panel, view, genTime, params) {
+            const info = view.align_info || {};
+            const parts = [];
+            if (params) panel.lastParams = params;  // realign keeps showing what the object was sampled with
+            if (panel.lastParams) parts.push(panel.lastParams.steps + ' step' + (panel.lastParams.steps === 1 ? '' : 's') + ' · seed ' + panel.lastParams.seed);
+            if (genTime !== undefined) parts.push('generated ' + genTime.toFixed(1) + 's');
+            if (panel.slot.family !== 'lito' || view.align_mode !== 'none') {
+                let a = 'align ' + view.align_mode;
+                if (info.align_time !== undefined) a += ' ' + info.align_time.toFixed(1) + 's' + (info.cached ? ' (cached)' : '');
+                parts.push(a);
+            }
+            if (info.fit_iou !== undefined) parts.push('mask IoU ' + info.fit_iou.toFixed(2));
+            if (info.yaw !== undefined) {
+                parts.push('yaw ' + (info.yaw * 180 / Math.PI).toFixed(0) + '° pitch ' + (info.pitch * 180 / Math.PI).toFixed(0) + '°');
+            }
+            parts.push(view.num_gaussians.toLocaleString() + ' gaussians');
+            return parts.join(' · ');
+        }
+
+        function showView(panel, view, genTime, params) {
+            panel.generated = true;
+            panel.pivot = view.pivot;
+            panel.alignSelect.value = view.align_mode;
+            const url = new URL(view.spz_url, window.location.href).href;
+            panel.viewerApi.loadSplatFromUrl(url, view.pivot, panel.rotation, panel.manualScale, panel.translation);
+            panel.spzLink.href = url;
+            panel.spzLink.download = url.split('/').pop();
+            panel.spzLink.textContent = 'Download SPZ (' + (view.spz_size_bytes / 1048576).toFixed(1) + ' MB)';
+            panel.spzLink.className = 'download-btn spz-link active';
+            setStatus(panel, describeView(panel, view, genTime, params), '');
+        }
+
+        // A failed generation must not leave the previous result on screen: it would read as "this
+        // setting changed nothing" (e.g. MDT-dist at 1 step decoding an empty object).
+        function clearView(panel) {
+            panel.generated = false;
+            panel.lastParams = null;
+            panel.viewerApi.clear();
+            panel.spzLink.className = 'download-btn spz-link';
+        }
+
+        async function realign(panel) {
+            if (panel.busy) return;
+            panel.busy = true;
+            panel.alignSelect.disabled = true;
+            setStatus(panel, 'aligning (' + panel.alignSelect.value + ', ' + normalizeMode() + ')...', 'busy');
+            const fd = new FormData();
+            fd.append('session_id', sessionId);
+            fd.append('slot_id', panel.slot.slot_id);
+            fd.append('align_mode', panel.alignSelect.value);
+            fd.append('normalize', normalizeMode());
+            try {
+                const r = await fetch('./align', { method: 'POST', body: fd });
+                const data = await r.json();
+                if (!r.ok) throw new Error(data.detail || r.statusText);
+                showView(panel, data);
+            } catch (e) {
+                setStatus(panel, 'alignment failed: ' + e.message, 'error');
+            } finally {
+                panel.busy = false;
+                panel.alignSelect.disabled = false;
+            }
+        }
+
+        normalizeCheckbox.onchange = () => { panels.forEach(p => { if (p.generated) realign(p); }); };
+
+        async function init() {
+            const r = await fetch('./config');
+            config = await r.json();
+            normalizeCheckbox.checked = config.normalize === 'unit_extent';
+            cameraInfo.textContent = 'input camera: r = ' + config.camera.radius + ', fov ' + config.camera.fov_h_deg.toFixed(1) + '°';
+            window.compareSetViewerFov(config.camera.fov_h_deg);
+            config.slots.forEach(slot => panels.set(slot.slot_id, buildPanel(slot)));
+        }
+        init().catch(e => { preprocessStatus.textContent = 'Failed to load /config: ' + e.message; });
+
+        // ---------------------------------------------------------------- input
+        $('advancedToggle').onclick = function() {
+            this.classList.toggle('open');
+            $('advancedSettings').classList.toggle('open');
+        };
+        fillRatio.oninput = () => { fillRatioValue.textContent = parseFloat(fillRatio.value).toFixed(2); };
+        alphaPower.oninput = () => { alphaPowerValue.textContent = parseFloat(alphaPower.value).toFixed(2); };
+        alphaSharpness.oninput = () => { alphaSharpnessValue.textContent = parseFloat(alphaSharpness.value).toFixed(1); };
+
+        function showPreview(el, src) { el.innerHTML = '<img src="' + src + '">'; }
+
+        async function setImage(file) {
+            currentFile = file;
+            const reader = new FileReader();
+            reader.onload = e => showPreview(originalPreview, e.target.result);
+            reader.readAsDataURL(file);
+            await preprocess();
+        }
+        imageInput.onchange = e => { if (e.target.files[0]) setImage(e.target.files[0]); };
+        maskInput.onchange = e => { currentMask = e.target.files[0] || null; if (currentFile) preprocess(); };
+        [removeBgCheckbox, keepOpticalAxis, rotationMaskFusion, decontaminateCheckbox].forEach(el => { el.onchange = () => { if (currentFile) preprocess(); }; });
+        // sliders re-run preprocessing (rembg + matting) only on release
+        fillRatio.onchange = () => { if (currentFile) preprocess(); };
+        alphaPower.onchange = () => { if (currentFile) preprocess(); };
+        alphaSharpness.onchange = () => { if (currentFile) preprocess(); };
+
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(ev => originalPreview.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); }));
+        ['dragenter', 'dragover'].forEach(ev => originalPreview.addEventListener(ev, () => originalPreview.classList.add('drag-over')));
+        ['dragleave', 'drop'].forEach(ev => originalPreview.addEventListener(ev, () => originalPreview.classList.remove('drag-over')));
+        originalPreview.addEventListener('drop', e => {
+            const f = e.dataTransfer.files[0];
+            if (f && f.type.startsWith('image/')) setImage(f);
+        });
+        originalPreview.addEventListener('click', () => imageInput.click());
+
+        async function preprocess() {
+            generateBtn.disabled = true;
+            renderBtn.disabled = true;
+            videoBtn.disabled = true;
+            sessionId = null;
+            preprocessStatus.textContent = 'Preprocessing...';
+            preprocessStatus.className = 'status-line busy';
+            const fd = new FormData();
+            fd.append('image', currentFile);
+            if (currentMask) fd.append('mask', currentMask);
+            fd.append('remove_bg', removeBgCheckbox.checked ? 'true' : 'false');
+            fd.append('keep_optical_axis', keepOpticalAxis.checked ? 'true' : 'false');
+            fd.append('fill_ratio', fillRatio.value);
+            fd.append('alpha_power', alphaPower.value);
+            fd.append('alpha_sharpness', alphaSharpness.value);
+            fd.append('rotation_mask_fusion', rotationMaskFusion.value);
+            fd.append('decontaminate', decontaminateCheckbox.checked ? 'true' : 'false');
+            try {
+                const r = await fetch('./preprocess', { method: 'POST', body: fd });
+                const data = await r.json();
+                if (!r.ok) throw new Error(data.detail || r.statusText);
+                sessionId = data.session_id;
+                const lito = 'data:image/png;base64,' + data.cond_lito_base64;
+                showPreview(fullPreview, 'data:image/png;base64,' + data.cond_full_base64);
+                showPreview(litoPreview, lito);
+                referenceImage.src = lito;
+                referenceImage.style.display = 'block';
+                referencePlaceholder.style.display = 'none';
+                preprocessStatus.textContent = 'session ' + sessionId + ' · mask: ' + data.mask_source;
+                preprocessStatus.className = 'status-line';
+                generateBtn.disabled = false;
+                renderBtn.disabled = false;
+                videoBtn.disabled = false;
+                renderResults.innerHTML = '';  // results belong to the previous session
+                renderStatus.textContent = '';
+            } catch (e) {
+                preprocessStatus.textContent = 'Preprocessing failed: ' + e.message;
+                preprocessStatus.className = 'status-line error';
+            }
+        }
+
+        // ---------------------------------------------------------------- figure render
+        const renderName = $('renderName'), renderWidth = $('renderWidth'), renderHeight = $('renderHeight');
+        const renderBtn = $('renderBtn'), renderStatus = $('renderStatus'), renderResults = $('renderResults');
+        const videoBtn = $('videoBtn'), videoFrames = $('videoFrames'), videoFps = $('videoFps');
+        const videoDirection = $('videoDirection'), videoBackground = $('videoBackground');
+
+        function applyFigureAspect() {
+            const w = parseInt(renderWidth.value, 10), h = parseInt(renderHeight.value, 10);
+            if (w > 0 && h > 0) document.documentElement.style.setProperty('--figure-aspect', String(w / h));
+        }
+        renderWidth.oninput = applyFigureAspect;
+        renderHeight.oninput = applyFigureAspect;
+
+        renderBtn.onclick = async () => {
+            if (!sessionId) return;
+            const cam = window.compareCameraState();  // the synced camera, read at click time
+            if (!cam) return;
+            renderBtn.disabled = true;
+            renderStatus.textContent = 'Rendering...';
+            renderStatus.className = 'status-line busy';
+            const fd = new FormData();
+            fd.append('session_id', sessionId);
+            fd.append('matrix_world', JSON.stringify(cam.matrix_world));
+            fd.append('fov_v_deg', String(cam.fov_v_deg));
+            fd.append('zoom', String(cam.zoom));
+            fd.append('width', renderWidth.value);
+            fd.append('height', renderHeight.value);
+            fd.append('name', renderName.value.trim());
+            try {
+                const r = await fetch('./render', { method: 'POST', body: fd });
+                const data = await r.json();
+                if (!r.ok) throw new Error(data.detail || r.statusText);
+                renderStatus.textContent = data.files.length + ' PNGs (' + data.width + '×' + data.height + ') in ' + data.folder_path;
+                renderStatus.className = 'status-line';
+                showRenderResult(data, cam);
+            } catch (e) {
+                renderStatus.textContent = 'Render failed: ' + e.message;
+                renderStatus.className = 'status-line error';
+            } finally {
+                renderBtn.disabled = false;
+            }
+        };
+
+        videoBtn.onclick = async () => {
+            if (!sessionId) return;
+            const cam = window.compareCameraState();  // start of the orbit + its center, read at click time
+            if (!cam) return;
+            videoBtn.disabled = true;
+            renderBtn.disabled = true;  // one render at a time on the server anyway
+            renderStatus.textContent = 'Rendering ' + videoFrames.value + '-frame 360° video...';
+            renderStatus.className = 'status-line busy';
+            const fd = new FormData();
+            fd.append('session_id', sessionId);
+            fd.append('matrix_world', JSON.stringify(cam.matrix_world));
+            fd.append('target', JSON.stringify(cam.target));
+            fd.append('fov_v_deg', String(cam.fov_v_deg));
+            fd.append('zoom', String(cam.zoom));
+            fd.append('width', renderWidth.value);
+            fd.append('height', renderHeight.value);
+            fd.append('num_frames', videoFrames.value);
+            fd.append('fps', videoFps.value);
+            fd.append('clockwise', videoDirection.value);
+            fd.append('background', videoBackground.value);
+            fd.append('name', renderName.value.trim());
+            const t0 = performance.now();
+            try {
+                const r = await fetch('./render-video', { method: 'POST', body: fd });
+                const data = await r.json();
+                if (!r.ok) throw new Error(data.detail || r.statusText);
+                const secs = ((performance.now() - t0) / 1000).toFixed(1);
+                renderStatus.textContent = data.files.length + ' MP4s (' + data.width + '×' + data.height + ', ' + data.num_frames
+                    + ' frames @ ' + data.fps + ' fps) in ' + data.folder_path + ' · ' + secs + ' s';
+                renderStatus.className = 'status-line';
+                showRenderResult(data, cam);
+            } catch (e) {
+                renderStatus.textContent = 'Video render failed: ' + e.message;
+                renderStatus.className = 'status-line error';
+            } finally {
+                videoBtn.disabled = false;
+                renderBtn.disabled = false;
+            }
+        };
+
+        // One block per render / video, newest first: id / name / size, zip, "Restore camera", thumbnails or
+        // looping videos.
+        function showRenderResult(data, cam) {
+            const block = document.createElement('div');
+            block.className = 'render-result';
+            const head = document.createElement('div');
+            head.className = 'result-head';
+            const rid = document.createElement('span');
+            rid.className = 'rid';
+            const isVideo = data.video_id !== undefined;
+            rid.textContent = isVideo ? data.video_id : data.render_id;
+            const label = document.createElement('span');
+            label.textContent = (data.name !== rid.textContent ? data.name + ' · ' : '') + data.width + '×' + data.height
+                + (isVideo ? ' · 360°, ' + data.num_frames + ' frames @ ' + data.fps + ' fps' : '');
+            const zip = document.createElement('a');
+            zip.href = data.zip_url; zip.textContent = 'zip'; zip.download = data.folder + '.zip';
+            const restore = document.createElement('button');
+            restore.type = 'button'; restore.className = 'small-btn secondary'; restore.textContent = 'Restore camera';
+            restore.title = isVideo ? 'Put the viewers back at the camera this video starts from'
+                : 'Put the viewers back at the camera this was rendered from';
+            restore.onclick = () => window.compareApplyCamera(cam.matrix_world, cam.target, cam.zoom);
+            head.append(rid, label, zip, restore);
+            block.appendChild(head);
+
+            const grid = document.createElement('div');
+            grid.className = 'render-grid';
+            grid.style.gridTemplateColumns = 'repeat(' + Math.max(data.files.length, 1) + ', 1fr)';
+            data.files.forEach(f => {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                const a = document.createElement('a');
+                a.href = f.url; a.target = '_blank';
+                const cap = document.createElement('div');
+                cap.textContent = f.slot_id.toUpperCase() + ' · ' + f.display_name;
+                if (isVideo) {
+                    // Not inside the link: clicks belong to the player's controls. The caption links the file.
+                    const video = document.createElement('video');
+                    video.src = f.url; video.autoplay = true; video.loop = true; video.muted = true;
+                    video.playsInline = true; video.controls = true;
+                    a.textContent = cap.textContent;
+                    cap.textContent = '';
+                    cap.appendChild(a);
+                    cell.append(video, cap);
+                } else {
+                    const img = document.createElement('img');
+                    img.src = f.url; img.loading = 'lazy';
+                    a.appendChild(img);
+                    cell.append(a, cap);
+                }
+                grid.appendChild(cell);
+            });
+            block.appendChild(grid);
+            renderResults.prepend(block);
+        }
+
+        // ---------------------------------------------------------------- generate
+        generateBtn.onclick = async function() {
+            if (!sessionId) return;
+            const active = [...panels.values()].filter(p => p.genCheck.checked);
+            if (active.length === 0) { alert('Tick "Include in Generate" on at least one panel.'); return; }
+            generateBtn.disabled = true;
+
+            const params = {}, aligns = {};
+            active.forEach(p => {
+                const s = p.slot;
+                params[s.slot_id] = { steps: p.stepsInput.value, seed: p.seedInput.value };
+                if (s.family === 'lito') {
+                    Object.assign(params[s.slot_id], {
+                        cfg: p.cfgInput.value,
+                        inference_mode: p.inferenceMode.value,
+                        ode_sampling_method: p.odeMethod.value,
+                    });
+                }
+                aligns[s.slot_id] = p.alignSelect.value;
+                p.busy = true;
+                p.alignSelect.disabled = true;
+                resetRotation(p, false);  // a new generation starts unrotated (the server resets too)
+                setStatus(p, 'queued...', 'busy');
+            });
+            const fd = new FormData();
+            fd.append('session_id', sessionId);
+            fd.append('slot_ids', active.map(p => p.slot.slot_id).join(','));
+            fd.append('params_by_slot', JSON.stringify(params));
+            fd.append('align_by_slot', JSON.stringify(aligns));
+            fd.append('normalize', normalizeMode());
+
+            try {
+                const response = await fetch('./generate-stream', { method: 'POST', body: fd });
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop();
+                    for (const line of lines) {
+                        if (!line.startsWith('data: ')) continue;
+                        const ev = JSON.parse(line.slice(6));
+                        const panel = panels.get(ev.slot_id);
+                        if (!panel) {
+                            if (ev.type === 'error') alert('Error: ' + ev.message);
+                            continue;
+                        }
+                        if (ev.type === 'progress') {
+                            const t = ev.time !== undefined ? ' (sampled in ' + ev.time.toFixed(1) + 's)' : '';
+                            setStatus(panel, ev.step + '...' + t, 'busy');
+                        } else if (ev.type === 'complete') {
+                            showView(panel, ev, ev.gen_time, ev.params);
+                        } else if (ev.type === 'error') {
+                            clearView(panel);
+                            setStatus(panel, ev.message, 'error');
+                        }
+                    }
+                }
+            } catch (e) {
+                alert('Error: ' + e.message);
+            } finally {
+                active.forEach(p => { p.busy = false; p.alignSelect.disabled = false; });
+                generateBtn.disabled = false;
+            }
+        };
+    </script>
+
+    <!-- 3D viewer module (from index_flito.html, plus the per-slot pivot / manual rotation) -->
+    <script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { SplatMesh } from "@sparkjsdev/spark";
+
+// ONE WebGL context for the whole page. Every panel used to own two (splats + axis widget), and the
+// browser silently drops the oldest contexts past its per-process limit (~16, shared by same-site
+// tabs), which blanked all but the last panels. Now `sharedRenderer` draws each panel's scene in turn
+// and the frame is copied into that panel's own 2D canvas; the axis widget is plain 2D drawing.
+const sharedRenderer = new THREE.WebGLRenderer({ antialias: true });
+sharedRenderer.setPixelRatio(1);  // panel canvases are sized in device pixels already
+let sharedContextLost = false;
+sharedRenderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();  // allow the browser to restore it
+    sharedContextLost = true;
+    console.warn('[viewer] shared WebGL context lost', e);
+    for (const v of viewers) v.showMessage('WebGL context lost; reload the page if it does not come back');
+});
+sharedRenderer.domElement.addEventListener('webglcontextrestored', () => {
+    sharedContextLost = false;
+    console.warn('[viewer] shared WebGL context restored; regenerate or reload to re-upload splats');
+});
+
+// Axis widget, labelled in LiTo's axes. The scene maps LiTo (x, y, z) -> three (x, z, -y) (the
+// splat's rotation.x = -pi/2), so LiTo +y is three -z and LiTo +z (up) is three +y.
+const AXES = [
+    { label: 'X', color: '#ff4444', dir: new THREE.Vector3(1, 0, 0) },
+    { label: 'Y', color: '#44ff44', dir: new THREE.Vector3(0, 0, -1) },
+    { label: 'Z', color: '#4488ff', dir: new THREE.Vector3(0, 1, 0) },
+];
+
+// Draw the three world axes as seen by `camera` (orientation only) into a 2D canvas.
+function drawAxisWidget(ctx, size, camera) {
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+    const toView = camera.quaternion.clone().invert();
+    const c = size / 2, len = size * 0.34;
+    const tips = AXES.map(a => ({ ...a, v: a.dir.clone().applyQuaternion(toView) }))
+        .sort((p, q) => p.v.z - q.v.z);  // farthest first (view space looks down -z)
+    ctx.fillStyle = '#888888';
+    ctx.beginPath(); ctx.arc(c, c, 3, 0, 2 * Math.PI); ctx.fill();
+    for (const t of tips) {
+        const x = c + t.v.x * len, y = c - t.v.y * len;
+        ctx.strokeStyle = t.color; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(c, c); ctx.lineTo(x, y); ctx.stroke();
+        ctx.fillStyle = t.color;
+        ctx.beginPath(); ctx.arc(x, y, 8, 0, 2 * Math.PI); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px -apple-system, BlinkMacSystemFont, Arial, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(t.label, x, y + 0.5);
+    }
+}
+
+const viewers = [];
+let viewerFovDeg = 60;
+let syncingCamera = false;
+
+// Square panels: a vertical FoV equal to the conditioning camera's horizontal FoV reproduces the
+// input framing at "Reset view".
+window.compareSetViewerFov = function(fovDeg) {
+    viewerFovDeg = fovDeg;
+    for (const v of viewers) { v.camera.fov = fovDeg; v.camera.updateProjectionMatrix(); }
+};
+
+function captureCameraState(viewer) {
+    return {
+        position: viewer.camera.position.clone(),
+        quaternion: viewer.camera.quaternion.clone(),
+        target: viewer.controls.target.clone(),
+        zoom: viewer.camera.zoom,
+    };
+}
+
+function applyCameraState(viewer, state) {
+    viewer.camera.position.copy(state.position);
+    viewer.camera.quaternion.copy(state.quaternion);
+    viewer.controls.target.copy(state.target);
+    viewer.camera.zoom = state.zoom;
+    viewer.camera.updateProjectionMatrix();
+    viewer.controls.update();
+}
+
+function syncCamerasFrom(sourceViewer) {
+    if (syncingCamera) return;
+    syncingCamera = true;
+    const state = captureCameraState(sourceViewer);
+    for (const v of viewers) if (v !== sourceViewer) applyCameraState(v, state);
+    syncingCamera = false;
+}
+
+// R_user = Rz(yaw) Ry(pitch) Rx(roll) in LiTo coordinates. three's Euler order 'ZYX' composes
+// exactly Rz * Ry * Rx, and the pivot group lives inside the z-up -> y-up group, so its local axes
+// ARE LiTo's.
+function userQuaternion(rot) {
+    const d = Math.PI / 180;
+    return new THREE.Quaternion().setFromEuler(new THREE.Euler(rot.roll * d, rot.pitch * d, rot.yaw * d, 'ZYX'));
+}
+
+window.createViewerForPanel = function(panelEl) {
+    const viewerContainer = panelEl.querySelector('.viewer-container');
+    const viewerCanvas = viewerContainer.querySelector('canvas');  // 2D display canvas
+    const display = viewerCanvas.getContext('2d');
+    const viewerPlaceholder = viewerContainer.querySelector('.viewer-placeholder');
+    const recenterBtn = viewerContainer.querySelector('.recenter-btn');
+    const fullscreenBtn = viewerContainer.querySelector('.fullscreen-btn');
+    const axisWidget = viewerContainer.querySelector('.axisWidget');
+
+    const scene = new THREE.Scene();
+    function updateBackgroundColor() {
+        const isDark = localStorage.getItem('theme') !== 'light';
+        scene.background = new THREE.Color(isDark ? 0x000000 : 0xf5f5f7);
+    }
+    updateBackgroundColor();
+
+    // Scene graph: zUp (LiTo z-up -> three y-up) -> pivot (position p + t, quaternion R_user, scale s)
+    // -> splat (position -p). So a splat point X renders at s R_user (X - p) + p + t in LiTo coordinates.
+    const zUp = new THREE.Group();
+    zUp.rotation.x = -Math.PI / 2;
+    const pivotGroup = new THREE.Group();
+    zUp.add(pivotGroup);
+    scene.add(zUp);
+
+    const camera = new THREE.PerspectiveCamera(viewerFovDeg, 1, 0.01, 1000);
+    camera.position.set(2.5, 0, 0);  // = LiTo (2.5, 0, 0), the input camera
+
+    // OrbitControls only need a DOM element for input events; the 2D canvas serves.
+    const controls = new OrbitControls(camera, viewerCanvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.target.set(0, 0, 0);
+    controls.saveState();
+    controls.addEventListener('change', () => syncCamerasFrom(viewer));
+
+    recenterBtn.onclick = () => { controls.reset(); syncCamerasFrom(viewer); };
+    fullscreenBtn.onclick = () => {
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+            (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        } else {
+            (viewerContainer.requestFullscreen || viewerContainer.webkitRequestFullscreen).call(viewerContainer);
+        }
+    };
+
+    const AXIS_PX = 100;
+    const axisCanvas = document.createElement('canvas');
+    axisCanvas.style.width = AXIS_PX + 'px';
+    axisCanvas.style.height = AXIS_PX + 'px';
+    axisCanvas.width = Math.round(AXIS_PX * (window.devicePixelRatio || 1));
+    axisCanvas.height = axisCanvas.width;
+    axisWidget.appendChild(axisCanvas);
+    const axisCtx = axisCanvas.getContext('2d');
+
+    let currentSplat = null;
+    let currentUrl = null;
+    let loadState = 'empty';  // empty | loading | loaded | failed: <message>
+
+    let currentPivot = [0, 0, 0];
+
+    // pivot group at p + t with quaternion R_user and scale s; the splat inside at -p.
+    function setTransform(rotation, scale, translation) {
+        const t = translation || { tx: 0, ty: 0, tz: 0 };
+        pivotGroup.position.set(currentPivot[0] + t.tx, currentPivot[1] + t.ty, currentPivot[2] + t.tz);
+        pivotGroup.quaternion.copy(userQuaternion(rotation));
+        pivotGroup.scale.setScalar(scale || 1);
+    }
+
+    function showMessage(text) {
+        viewerPlaceholder.style.display = '';
+        viewerPlaceholder.textContent = text;
+    }
+
+    function loadSplat(init, pivot, rotation, scale, translation) {
+        if (currentSplat) {
+            pivotGroup.remove(currentSplat);
+            currentSplat.dispose && currentSplat.dispose();
+            currentSplat = null;
+        }
+        currentSplat = new SplatMesh(init);
+        currentUrl = init.url || null;
+        loadState = 'loading';
+        const splat = currentSplat;
+        splat.initialized.then(
+            () => { if (splat === currentSplat) loadState = 'loaded'; },
+            (err) => {
+                if (splat !== currentSplat) return;
+                loadState = 'failed: ' + (err && err.message ? err.message : err);
+                console.error('[viewer] splat load failed:', panelEl.dataset.slotId, currentUrl, err);
+                showMessage('Splat failed to load (see the browser console)');
+            },
+        );
+        currentPivot = pivot;
+        currentSplat.position.set(-pivot[0], -pivot[1], -pivot[2]);
+        setTransform(rotation, scale, translation);
+        pivotGroup.add(currentSplat);
+        // Adopt the view the other panels already show instead of snapping back to the default.
+        const other = viewers.find(v => v !== viewer && v.hasSplat());
+        if (other) applyCameraState(viewer, captureCameraState(other));
+        viewerPlaceholder.style.display = 'none';
+        recenterBtn.style.display = 'flex';
+        fullscreenBtn.style.display = 'flex';
+        axisWidget.style.display = 'block';
+    }
+
+    // The display canvas is sized in device pixels; the shared renderer renders at exactly that size.
+    function resizeDisplay() {
+        const width = viewerContainer.clientWidth, height = viewerContainer.clientHeight;
+        if (width === 0 || height === 0) return;  // collapsed / hidden: keep the last good size
+        const dpr = window.devicePixelRatio || 1;
+        viewerCanvas.width = Math.round(width * dpr);
+        viewerCanvas.height = Math.round(height * dpr);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+    }
+    new ResizeObserver(resizeDisplay).observe(viewerContainer);
+    resizeDisplay();
+
+    const sharedSize = new THREE.Vector2();
+    const viewer = {
+        scene, camera, controls,
+        visible: true,
+        showMessage,
+        hasSplat() { return currentSplat !== null; },
+        loadSplatFromUrl(url, pivot, rotation, scale, translation) { loadSplat({ url }, pivot, rotation, scale, translation); },
+        // X_view = s R_user (X - p) + p + t: three composes the pivot group as T(p + t) R S, child at -p.
+        setUserTransform(rotation, scale, translation) { setTransform(rotation, scale, translation); },
+        clear() {
+            if (currentSplat) {
+                pivotGroup.remove(currentSplat);
+                currentSplat.dispose && currentSplat.dispose();
+                currentSplat = null;
+            }
+            currentUrl = null;
+            loadState = 'empty';
+            showMessage('No result (see the error below)');
+        },
+        updateBackground() { updateBackgroundColor(); },
+        // One frame: render this panel's scene with the shared renderer, copy it into the panel.
+        draw() {
+            const w = viewerCanvas.width, h = viewerCanvas.height;
+            if (!w || !h || sharedContextLost) return;
+            sharedRenderer.getSize(sharedSize);
+            if (sharedSize.x !== w || sharedSize.y !== h) sharedRenderer.setSize(w, h, false);
+            sharedRenderer.render(scene, camera);
+            display.drawImage(sharedRenderer.domElement, 0, 0, w, h);  // same task: buffer still valid
+            if (axisWidget.style.display !== 'none') drawAxisWidget(axisCtx, AXIS_PX, camera);
+        },
+        // For `compareDebug()` in the browser console.
+        debugInfo() {
+            return {
+                slot: panelEl.dataset.slotId,
+                url: currentUrl,
+                loadState,
+                numSplats: currentSplat ? currentSplat.numSplats : 0,
+                inScene: currentSplat ? currentSplat.parent === pivotGroup : false,
+                contextLost: sharedContextLost || sharedRenderer.getContext().isContextLost(),
+                canvas: viewerCanvas.width + 'x' + viewerCanvas.height,
+                webglContexts: 1,
+            };
+        },
+    };
+    viewers.push(viewer);
+    return viewer;
+};
+
+window.compareDebug = function() {
+    const rows = viewers.map(v => v.debugInfo());
+    console.table(rows);
+    return rows;
+};
+
+// The shared camera (every viewer is synced, so the first one speaks for all), for "Render current view".
+// The server converts matrix_world to an OpenCV H_c2w in LiTo world (compare_demo.figure).
+window.compareCameraState = function() {
+    const v = viewers[0];
+    if (!v) return null;
+    v.camera.updateMatrixWorld();
+    return {
+        matrix_world: v.camera.matrixWorld.elements.slice(),  // column-major 4x4, three world
+        target: v.controls.target.toArray(),
+        fov_v_deg: v.camera.fov,
+        zoom: v.camera.zoom,
+        aspect: v.camera.aspect,
+    };
+};
+
+// "Restore camera" for a past render: pose + orbit target on one viewer, synced to the rest.
+window.compareApplyCamera = function(matrixWorld, target, zoom) {
+    const v = viewers[0];
+    if (!v) return;
+    const m = new THREE.Matrix4().fromArray(matrixWorld);
+    const position = new THREE.Vector3(), quaternion = new THREE.Quaternion(), scale = new THREE.Vector3();
+    m.decompose(position, quaternion, scale);
+    applyCameraState(v, { position, quaternion, target: new THREE.Vector3().fromArray(target), zoom: zoom || 1 });
+    syncCamerasFrom(v);
+};
+
+
+function animate() {
+    requestAnimationFrame(animate);
+    for (const viewer of viewers) {
+        if (!viewer.visible) continue;
+        viewer.controls.update();
+        viewer.draw();
+    }
+}
+animate();
+    </script>
+</body>
+</html>

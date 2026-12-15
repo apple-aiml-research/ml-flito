@@ -1,0 +1,317 @@
+# FLiTo 4-step, DMD init -- STAGE 1 of 2: DMD-only distillation of the flow-matching LiTo teacher into a
+# 4-step flow-matching generator. Released checkpoint (all three generators, for stage 2):
+# https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_4step_dmdinit_stage1.ckpt (iteration 56k of this recipe).
+#
+# LiToDiTMultiTrainer generators, all initialized from the flow-matching LiTo teacher:
+#   generator         the student
+#   generator_anchor  the frozen teacher (DMD's real score)
+#   generator_fake    DMD's fake-score network
+# Losses: DMD only (kl, with dmd_fake_flow_matching fitting the fake score). Stage 2 is
+# flito_4step_dmdinit.yaml.
+#
+# Scale: the released checkpoint was trained on 8 nodes x 8 GPUs = 64 GPUs, batch size 1 per GPU.
+# `num_nodes` below is the single-node default: set it to your node count and launch one process per
+# node (README, "Training").
+#
+# Data: `split_dict_urls` lists split dicts ({"train" / "valid" / "test": [webdataset tar shards]}) of
+# Objaverse renders: four sphere-view render passes and the matching conditioning-view renders. Set
+# FLITO_DATA_ROOT or edit the paths; see README, "Training data".
+#
+# Downloaded at start-up: the init checkpoints (Hugging Face), the LiTo tokenizer they name and DINOv2 (torch.hub).
+#
+# The recipe's design and every knob below: documentation/multi-trainer-design.md.
+
+name: flito_4step_dmdinit_stage1
+wandb_name: ${name}
+wandb_project: flito
+wandb_entity: null  # your W&B entity (team or user), or null
+num_nodes: 1
+strategy: 'ddp'
+find_unused_parameters: true
+ddp_gradient_as_bucket_view: true
+ddp_timeout_min: 60
+precision: 'bf16-mixed'
+seed: 0
+fast_dev_run: 0
+limit_val_batches: 32
+overfit_batches: 0
+debug: False
+profiler: null
+accumulate_grad_batches: 1
+save_top_k: -1
+model_saving_monitor_loss: "valid/fid_q"
+data_config:
+  target: lito.datasets.obj_wdset.ObjIterableDataModule
+  params:
+    method: 'wdset'
+    split_dict_urls:
+      - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverse/diffuse_light/sphere_views/split.json"
+      - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverse/trellis_light/sphere_views/split.json"
+      - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverse/random_light/sphere_views/split.json"
+      - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverseXLGitHub/random_light/sphere_views/split.json"
+      - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverse/diffuse_light/cond_views/split.json"
+      - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverse/trellis_light/cond_views/split.json"
+      - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverse/random_light/cond_views/split.json"
+      - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverseXLGitHub/random_light/cond_views/split.json"
+    train_dataset_config:
+      batch_size: 1
+      mode: 'lito_img_cond_ldm_with_rgbd_cond_or_sphere'
+      num_sphere_views: 4
+      num_cond_views: 4
+      target_width_px: ${cond_width_px}
+      target_height_px: ${cond_height_px}
+      max_num_voxels: 50000
+      nsamples: -1
+      wds_buffer_size: 64
+      img_cond_ldm_cam_transformation: z_up
+      img_cond_ldm_scene_renormalize_scale_threshold: 0.7
+      debug_byte_dict_repeat: 1
+      wds_sample_life: 8
+    train_dataloader_config:
+      batch_size: ${data_config.params.train_dataset_config.batch_size}
+      shuffle: False
+      collate_fn: lito.datasets.base.list_collate
+      num_workers: 4
+      pin_memory: True
+      drop_last: False
+      prefetch_factor: 4
+      persistent_workers: True
+      wds_shuffle_buffer_size: 32
+      prebatched: True
+      in_order: False
+    valid_dataset_config:
+      batch_size: ${data_config.params.train_dataset_config.batch_size}
+      mode: ${data_config.params.train_dataset_config.mode}
+      num_sphere_views: 4
+      num_cond_views: 4
+      target_width_px: ${cond_width_px}
+      target_height_px: ${cond_height_px}
+      max_num_voxels: ${data_config.params.train_dataset_config.max_num_voxels}
+      nsamples: ${data_config.params.train_dataset_config.nsamples}
+      wds_buffer_size: 0
+      img_cond_ldm_cam_transformation: ${data_config.params.train_dataset_config.img_cond_ldm_cam_transformation}
+      img_cond_ldm_scene_renormalize_scale_threshold: ${data_config.params.train_dataset_config.img_cond_ldm_scene_renormalize_scale_threshold}
+    valid_dataloader_config:
+      batch_size: ${data_config.params.valid_dataset_config.batch_size}
+      shuffle: ${data_config.params.train_dataloader_config.shuffle}
+      collate_fn: ${data_config.params.train_dataloader_config.collate_fn}
+      num_workers: 1
+      pin_memory: ${data_config.params.train_dataloader_config.pin_memory}
+      drop_last: ${data_config.params.train_dataloader_config.drop_last}
+      prefetch_factor: 1
+      persistent_workers: ${data_config.params.train_dataloader_config.persistent_workers}
+      wds_shuffle_buffer_size: 0
+      prebatched: ${data_config.params.train_dataloader_config.prebatched}
+      in_order: False
+
+patch_encoder_name: "dinov2_vitl14_reg_rgba_4_11_17_23"
+dim_cond_token: 5120
+cond_width_px: 518
+cond_height_px: 518
+plm_config:
+  target: lito.trainers.lito_dit_multi_trainer.LiToDiTMultiTrainer
+  params:
+    run_label: ${name}
+    debug: False
+    main_generator: "generator"
+    tracked_phase: null
+    generators:
+      generator:
+        trainable: true
+        init_from: "https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_teacher_fm.ckpt"  # LiTo flow-matching teacher
+        cond_width_px: 518
+        cond_height_px: 518
+        cond_view_indices: [0]
+        allow_unsafe_overrides: true
+        config_overrides:
+          num_cond_views: 1
+          build_fd_losses: False
+          velocity_estimator_config:
+            params:
+              drop_path: 0.0
+        ema:
+          update: true
+          keep: true
+          start_iter: 0
+          decay: 0.999
+          replace_live_weights: true
+      generator_anchor:
+        trainable: false
+        init_from: "https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_teacher_fm.ckpt"  # LiTo flow-matching teacher
+        cond_width_px: 518
+        cond_height_px: 518
+        cond_view_indices: [0]
+        config_overrides:
+          num_cond_views: 1
+          build_fd_losses: False
+        ema:
+          replace_live_weights: true
+          keep: false
+      generator_fake:
+        trainable: true
+        init_from: "https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_teacher_fm.ckpt"  # LiTo flow-matching teacher
+        cond_width_px: 518
+        cond_height_px: 518
+        cond_view_indices: [0]
+        allow_unsafe_overrides: true
+        config_overrides:
+          num_cond_views: 1
+          build_fd_losses: False
+          velocity_estimator_config:
+            params:
+              drop_path: 0.0
+        ema:
+          keep: false
+          replace_live_weights: true
+    discriminators: {}
+    rollouts:
+      q_nograd:
+        generator: "generator"
+        engine: "fm"
+        num_steps: 4
+        method: "euler"
+        with_grad: false
+        grad_method: "none"
+        use_ema: false
+        cfg_scale: 1.0
+        prob_drop_cond_camera: 0.0
+        num_cond_views: null
+      q_grad:
+        generator: "generator"
+        engine: "fm"
+        num_steps: 4
+        method: "euler"
+        with_grad: true
+        grad_method: "unrolled"
+        ffn_use_grad_checkpointing: false
+        backprop_from_t: 0.7
+        grad_weight_at_t: null
+        grad_weight_func: null
+        use_ema: false
+        cfg_scale: 1.0
+        prob_drop_cond_camera: 0.0
+        num_cond_views: null
+    phases:
+      - name: "opt_fake_score"
+        params:
+          include_modules:
+            - "generators.generator_fake"
+        lr: 1.0e-5
+        betas: [0.9, 0.999]
+        weight_decay: 0.01
+        grad_clip: 10.0
+        lr_scheduler_config:
+          target: lito.script_utils.lr_scheduler.LinearWarmup
+          params:
+            max_lr: 1.0e-5
+            min_lr: 1.0e-8
+            warmup_steps: 2000
+        schedule:
+          every_n_iters: 1
+          first_iter: 0
+          last_iter: null
+          updates_per_iter: 1
+        losses:
+          - loss_type: "dmd_fake_flow_matching"
+            weight: 1.0
+            roles:
+              generator: {module: "generator_fake"}
+              data:
+                module: "generator"
+                rollout: "q_nograd"
+            num_t_samples: 1
+            max_t_chunk_size: 1
+      - name: "opt_generator"
+        params:
+          include_modules:
+            - "generators.generator"
+        lr: 1.0e-6
+        betas: [0.9, 0.95]
+        weight_decay: 0.01
+        grad_clip: 0.01
+        lr_scheduler_config:
+          target: lito.script_utils.lr_scheduler.LinearWarmup
+          params:
+            max_lr: 1.0e-6
+            min_lr: 1.0e-8
+            warmup_steps: 2000
+        schedule:
+          every_n_iters: 10
+          first_iter: 1000
+          last_iter: null
+          updates_per_iter: 1
+        probe:
+          every_n_runs: 1
+          plot_every_n_runs: 1
+          loss_every_n_runs: 200
+        losses:
+          - name: "kl"
+            loss_type: "dmd_kl"
+            weight: 1
+            roles:
+              generator: {module: "generator", rollout: "q_grad"}
+              teacher: {module: "generator_anchor"}
+              fake_score: {module: "generator_fake"}
+            t_min: 0.02
+            t_max: 0.98
+            num_t_samples: 1
+            max_t_chunk_size: -1
+            weight_mode: "dmd_abs_mean"
+            anchor_cfg_scale: 3.0
+    valid_samplers:
+      - name: "q"
+        generator: "generator"
+        engine: "fm"
+        method: "euler"
+        steps: 4
+        use_ema: true
+        cfg_scale: 1.0
+        view_indices: [0, 1, 2, 3]
+        init_coord_src: "voxel_decoder"
+        every_n_val: 1
+      - name: "q_no_ema"
+        generator: "generator"
+        engine: "fm"
+        method: "euler"
+        steps: 4
+        use_ema: false
+        cfg_scale: 1.0
+        view_indices: [ 0, 1, 2, 3 ]
+        init_coord_src: "voxel_decoder"
+        every_n_val: 1
+      - name: "anchor"
+        generator: "generator_anchor"
+        engine: "fm"
+        method: "euler"
+        steps: 20
+        use_ema: false
+        cfg_scale: 3.0
+        view_indices: [0, 1, 2, 3]
+        init_coord_src: "voxel_decoder"
+        every_n_val: 1
+    optim_config:
+      monitor_loss_name: 'loss/total_loss'
+      gt_resize_antialias: false
+      skip_step_on_nonfinite_grad: True
+      reset_train_iter_on_finetune: True
+      share_frozen_modules: True
+      log_context_stats: True
+      gs_decoder_use_grad_checkpointing: True
+      lpips_use_grad_checkpointing: True
+      max_lpips_size: 518
+      batch_size: 1
+      max_epochs: -1
+      max_steps: -1
+      num_sanity_val_steps: 2
+      val_check_interval: 2000
+      max_sampling_num_batches: 32
+      fid_width_px: 518
+      fid_height_px: 518
+      train_plot_every_iters: 250
+      train_plot_samplers: null
+      valid_plot_samplers: null
+      plot_num_views: 4
+      plot_num_samples: 4
+      plot_width_px: 518
+      plot_height_px: 518
+      gradient_clip_val: null

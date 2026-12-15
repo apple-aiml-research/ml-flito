@@ -1,0 +1,324 @@
+[project]
+name = "flito"
+version = "1.0.0"
+requires-python = ">=3.11"
+description = "FLiTo: few-step image-to-3D generation with LiTo (training and inference code)"
+readme = "README.md"
+
+# --- 1. BASE DEPENDENCIES ---
+# What `import lito` and loading a checkpoint need: the model code, the tokenizer and its TRELLIS
+# decoders. The demo server and training add their own extras below. Packages whose behaviour reaches
+# the results (the judges, the training loop, the MLX sampler) are pinned to the versions the released
+# models were trained and tested with.
+dependencies = [
+    "pip",
+    "numpy>=2.0",
+    "scipy",
+    "einops",
+    "tqdm",
+    "pyyaml",
+    "easydict",
+    "omegaconf",
+    "rich",
+    "packaging",
+    "psutil",
+    "requests",
+    "scikit-image",
+    "opencv-python-headless",
+    "imageio",
+    "matplotlib",
+    "lightning==2.6.4",
+    "lpips @ git+https://github.com/richzhang/PerceptualSimilarity.git",
+    "torch",
+    "torchvision",
+    "torchaudio",
+    "timm==1.0.27",  # the FD judges (SigLIP / MAE / CLIP)
+    "huggingface_hub>=1.16,<2",
+    "safetensors",
+    "transformers==5.9.0",  # lito.integrations.hpsv3 is ported to this Qwen2-VL API; TRELLIS imports it too
+    "torchdiffeq @ git+https://github.com/rtqichen/torchdiffeq",
+    "xvfbwrapper",
+    # geometry / IO
+    "trimesh>=4.12,<5",
+    "pygltflib",
+    "xatlas",
+    "openexr>=3.3.2",
+    "qoi",
+    "open3d==0.19.0 ; sys_platform == 'darwin'",  # on linux, built by `pixi run post-install` (headless)
+    "kaolin ; sys_platform == 'darwin'",  # placeholder wheel on macOS; see lito.integrations.trellis
+]
+
+# --- 2. OPTIONAL DEPENDENCIES ---
+# pip:  pip install ".[infer]"  (the demo)  /  pip install ".[train]"  /  pip install ".[all]"
+# pixi: `default` has everything; `infer` has the demo only (see [tool.pixi.environments]).
+[project.optional-dependencies]
+# The FastAPI demo (demos/flito).
+infer = [
+    "fastapi",
+    "uvicorn",
+    "python-multipart",
+    "rembg==2.0.69",
+    "pymatting",
+    "numba>=0.60.0",
+    "llvmlite>=0.43.0",
+    "kornia",  # imported by BRIA RMBG-2.0's own model code, which the demo runs on a Mac's GPU
+]
+
+# Training: the dataloader, validation FID, the loggers, and the judges' image ops.
+train = [
+    "webdataset",
+    "clean-fid",
+    "tensorboard",
+    "tensorboardX",
+    "wandb",
+    "plotext",
+    "kornia",
+]
+
+# TRELLIS runtime dependencies (upstream microsoft/TRELLIS, third_party/TRELLIS).
+trellis = [
+    "easydict",
+    "huggingface_hub",
+    "pyvista>=0.47.3",
+    "utils3d @ git+https://github.com/EasternJournalist/utils3d.git@9a4eb15e4021b67b12c460c7057d642626897ec8",
+    # "spconv-cu126" is in [tool.pixi.target.linux-64.pypi-dependencies] (needs CUDA)
+]
+
+vis = [
+    "plotly",
+    "seaborn",
+    "av",
+]
+
+dev = [
+    "pytest>=8.3",
+    "ruff==0.11.4",
+    "pre-commit==4.1.0",
+    "ipdb",
+    "setuptools>=61,<81",
+    "wheel",
+    "ninja",
+    "jupyterlab",
+    "ipywidgets",
+]
+
+all = [
+    "flito[infer,train,trellis,vis,dev]"
+]
+
+
+[build-system]
+requires = ["setuptools>=61.0,<81"]  # <81 to retain pkg_resources (needed by tensorboard)
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+exclude = [
+    "env",
+    "data",
+    "tests", "tests.*",
+    "notebooks", "notebooks.*",
+]
+
+[tool.setuptools.package-data]
+# configs/lito.yaml is the tokenizer architecture every released checkpoint is built from.
+lito = ["configs/*.yaml", "integrations/*/LICENSE", "integrations/*/NOTICE"]
+
+
+# --- 3. PIXI CONFIG ---
+[tool.pixi.workspace]
+channels = ["conda-forge"]
+platforms = [
+    { platform = "linux-64", glibc = "2.35" },  # no installation, only telling pixi about target glibc version
+    { platform = "osx-arm64", macos = "14.0" },  # mlx 0.31.x wheels are only built for macosx_14_0+ (default target is 13.0)
+]
+
+[tool.pixi.dependencies]
+python = "3.11.*"  # Pixi uses Python 3.11 for all environments; pip respects `requires-python` instead
+sparsehash = ">=2.0.4,<3"  # for compiling torchsparse
+
+[tool.pixi.pypi-dependencies]
+# the project itself and the vendored libraries, in editable mode
+flito = { path = ".", editable = true }
+plibs = { path = "libraries/plibs", editable = true }
+blender_rendering = { path = "libraries/blender_rendering", editable = true }
+
+# These are only for Pixi users (pip / uv users must install them manually)
+[tool.pixi.target.linux-64.dependencies]
+ffmpeg = ">=6.0"
+libgl = "*"
+unzip = "*"
+zip = "*"
+cxx-compiler = "==1.7.0"
+nccl = ">=2.20"
+zlib = "*"
+make = "*"
+cmake = "*"
+pkg-config = "*"
+
+[tool.pixi.target.linux-64.pypi-dependencies]
+nvdiffrast = { git = "https://github.com/NVlabs/nvdiffrast.git" }
+# nvdiffrast is built without build isolation (against this environment's torch), so every environment needs
+# setuptools and wheel (`default` also gets them from its training packages); the versions `default` locks
+setuptools = "==80.10.2"
+wheel = "==0.48.0"
+spconv-cu126 = "*"
+
+[tool.pixi.target.osx-arm64.dependencies]
+ffmpeg = ">=6.0"
+pkg-config = "*"
+
+[tool.pixi.target.osx-arm64.pypi-dependencies]
+mlx = { version = "==0.31.2" }  # the MLX sampler was verified against torch with this version
+onnxruntime = { version = "*" }
+
+[tool.pixi.activation.env]
+# A100, H100, B200 (8.0 also runs on later 8.x GPUs). For another GPU, add its compute capability here before the
+# setup, e.g. "8.0;9.0;10.0;12.0" (see the README). This value always applies: pixi ignores an exported one, and it
+# must not defer to it, since conda-forge's nvcc exports its own list when none is set, with 10.1, which torch 2.9
+# rejects.
+TORCH_CUDA_ARCH_LIST = "8.0;9.0;10.0"
+PYTORCH_ALLOC_CONF = "expandable_segments:True"  # future proofing for torch >= 2.10
+PYTORCH_CUDA_ALLOC_CONF = "expandable_segments:True"
+
+CUDA_HOME = "$CONDA_PREFIX"  # The path to the environment. Set by pixi when using pixi run, shell, etc
+CUDA_PATH = "$CONDA_PREFIX"
+CPATH = "$CONDA_PREFIX/targets/x86_64-linux/include:$CPATH"
+CPLUS_INCLUDE_PATH = "$CONDA_PREFIX/targets/x86_64-linux/include:$CPLUS_INCLUDE_PATH"
+LD_LIBRARY_PATH = "$CONDA_PREFIX/lib:$CONDA_PREFIX/lib64:$CONDA_PREFIX/targets/x86_64-linux/lib:$LD_LIBRARY_PATH"
+
+# pytorch 2.9.1 (PyPI's linux wheels are built against CUDA 12.8)
+[tool.pixi.feature.pt291.target.linux-64.dependencies]
+cuda-toolkit = "12.8.*"  # the compiler, for the CUDA extensions built by `post-install`
+cxx-compiler = "1.7.*"
+
+[tool.pixi.feature.pt291.pypi-dependencies]
+torch = "==2.9.1"
+torchvision = "==0.24.1"
+torchaudio = "==2.9.1"
+
+[tool.pixi.feature.pt291.target.linux-64.pypi-dependencies]
+onnxruntime-gpu = { version = "==1.26.*", extras = ["cuda", "cudnn"] }
+
+[tool.pixi.feature.pt291.activation.env]
+ENV_TAG = "pt291"
+
+
+# --- 4. ENVIRONMENTS ---
+[tool.pixi.environments]
+default = ["pt291", "infer", "train", "trellis", "vis", "dev"]
+infer = ["pt291", "infer", "trellis"]
+
+
+# --- 5. TASKS ---
+[tool.pixi.target.linux-64.tasks]
+setup_spz = "bash env/scripts/setup_spz.sh"
+setup_trellis = "bash env/scripts/setup_trellis.sh"
+compile_cuda_packages = "bash env/scripts/compile_cuda_packages.sh"
+setup_pbr_mesh = "bash env/scripts/setup_pbr_mesh.sh"  # optional: FlexGEMM + fast-simplification for --enable_pbr_mesh
+post-install = { depends-on = [
+    "setup_spz",
+    "compile_cuda_packages",
+    "setup_trellis",
+], cmd = """
+    echo "post-install finished!"
+    """ }
+train = "python scripts/train.py"
+demo = "python demos/flito/fastapi_flito_demo.py"
+
+[tool.pixi.target.osx-arm64.tasks]
+# pytorch3d 0.7.8 (its `stable` branch), pinned to a tested commit
+setup_pytorch3d = """
+  MACOSX_DEPLOYMENT_TARGET=11.0 CC=clang CXX=clang++ pip install --no-build-isolation "git+https://github.com/facebookresearch/pytorch3d.git@75ebeeaea0908c5527e7b1e305fbc7681382db47"
+  """
+setup_spz = "bash env/scripts/setup_spz.sh"
+setup_mtlgemm = "bash env/scripts/setup_mtlgemm.sh"  # optional: Metal FlexGEMM for faster SDF / PBR meshes (not in post-install)
+setup_pbr_mesh = "bash env/scripts/setup_pbr_mesh.sh"  # optional: fast-simplification for --enable_pbr_mesh
+post-install = { depends-on = [
+    "setup_spz",
+    "setup_pytorch3d"
+], cmd = "echo 'post-install finished!'" }
+demo = "python demos/flito/fastapi_flito_demo.py"
+
+
+# --- 6. INDEX CONFIG ---
+[tool.pixi.pypi-options]
+no-build-isolation = ["nvdiffrast", "xformers", "flash-attn", "pytorch3d", "gsplat", "fused_ssim", "torchsparse"]
+
+
+# ==========================================
+# TOOL CONFIGURATION (RUFF / ISORT)
+# ==========================================
+
+[project.urls]
+"Homepage" = "https://github.com/apple-aiml-research/ml-flito"
+
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"  # Target Python version
+lint.select = [
+    "E",  # pycodestyle errors.
+    "F",  # Pyflakes rules.
+    "I",  # isort formatting.
+    "PLC",  # Pylint convention warnings.
+    "PLE",  # Pylint errors.
+    "PLR",  # Pylint refactor recommendations.
+    "PLW",  # Pylint warnings.
+    "NPY201" # NumPY 2.0 migration https://numpy.org/devdocs/numpy_2_0_migration_guide.html#ruff-plugin
+]
+lint.ignore = [
+    "E501",  # Line too long.
+    "F722",  # Forward annotation false positive from jaxtyping. Should be caught by pyright.
+    "F821",  # Forward annotation false positive from jaxtyping. Should be caught by pyright.
+    "PLR2004",  # Magic value used in comparison.
+    "PLR0915",  # Too many statements.
+    "PLR0913",  # Too many arguments.
+    "PLC0414",  # Import alias does not rename variable. (this is used for exporting names)
+    "PLC1901",  # Use falsey strings.
+    "PLR5501",  # Use `elif` instead of `else if`.
+    "PLR0911",  # Too many return statements.
+    "PLR0912",  # Too many branches.
+    "PLW0603",  # Globa statement updates are discouraged.
+    "PLW2901",  # For loop variable overwritten.
+    "PLR1730",  # Replace if statement with min/max
+    "PLC0206",  # No need to always use items for dict
+]
+exclude = ["third_party/", ".pixi/", ".venv/"]
+
+
+[tool.ruff.format]
+quote-style = "double"
+line-ending = "lf"  # Use LF for all platforms
+
+[tool.ruff.lint.isort]
+combine-as-imports = true
+from-first = false
+force-sort-within-sections = true
+split-on-trailing-comma = false
+
+section-order = [
+    "future",
+    "standard-library",
+    "third-party",
+    "torch",
+    "first-party",
+    "local-folder",
+]
+
+known-first-party = [
+    "lito",
+    "plibs",
+    "blender_rendering",
+]
+
+[tool.ruff.lint.isort.sections]
+"torch" = ["torch", "torchvision", "pytorch3d"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"

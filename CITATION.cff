@@ -1,0 +1,42 @@
+cff-version: 1.2.0
+message: "Please consider citing our paper if you find this work useful in your research."
+title: "ml-flito"
+url: "https://github.com/apple-aiml-research/ml-flito"
+authors:
+  - family-names: Chan
+    given-names: Dorian
+    affiliation: Apple
+  - family-names: Nezakati
+    given-names: Niki
+    affiliation: "University of California, Riverside"
+  - family-names: Kocabas
+    given-names: Muhammed
+    affiliation: Apple
+  - family-names: Saragadam
+    given-names: Vishwanath
+    affiliation: "University of California, Riverside"
+  - family-names: Tuzel
+    given-names: Oncel
+    affiliation: Apple
+  - family-names: Chang
+    given-names: Jen-Hao Rick
+    affiliation: Apple
+preferred-citation:
+  type: article
+  title: "FLiTo: Fast High-Fidelity 3D Generation via Image Supervision"
+  authors:
+    - family-names: Chan
+      given-names: Dorian
+    - family-names: Nezakati
+      given-names: Niki
+    - family-names: Kocabas
+      given-names: Muhammed
+    - family-names: Saragadam
+      given-names: Vishwanath
+    - family-names: Tuzel
+      given-names: Oncel
+    - family-names: Chang
+      given-names: Jen-Hao Rick
+  year: 2026
+  journal: "arXiv preprint"  # TODO(release): venue, if accepted
+  url: "https://arxiv.org/abs/XXXX.XXXXX"  # TODO(release): arXiv URL

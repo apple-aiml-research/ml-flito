@@ -1,0 +1,23 @@
+lito.integrations.hpsv3
+=======================
+
+This directory contains code vendored and modified from third-party projects.
+
+1. HPSv3 (https://github.com/MizzenAI/HPSv3), version 1.0.0 as published on PyPI.
+   License: MIT. Copyright (c) 2024 HPSv3 Team. The full license text is in LICENSE.
+   - reward_model.py: adapted from hpsv3/model/qwen2vl_trainer.py (Qwen2VLRewardModelBT),
+     hpsv3/train.py and hpsv3/dataset/data_collator_qwen.py, and ported from transformers 4.45
+     to the transformers 5.x Qwen2-VL API.
+   - differentiable_image_processor.py: from hpsv3/model/differentiable_image_processor.py.
+
+2. Hugging Face transformers (https://github.com/huggingface/transformers).
+   License: Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0).
+   Copyright 2024 The Qwen team, Alibaba Group and the HuggingFace Inc. team.
+   - differentiable_image_processor.py derives from transformers' Qwen2-VL image processor;
+     its Apache-2.0 header is kept at the top of the file.
+
+Modifications Copyright (C) 2026 Apple Inc.
+
+The HPSv3 and Qwen2-VL-7B-Instruct model weights are not included; they are downloaded at run
+time from their original sources (Hugging Face MizzenAI/HPSv3 and Qwen/Qwen2-VL-7B-Instruct)
+under their own licenses.

@@ -1,0 +1,202 @@
+# MeanFlow LiTo teacher: the 1-step-capable LiTo generator that FLiTo 1-step and FLiTo 4-step (MF init)
+# are distilled from. Released checkpoint: https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_teacher_meanflow.ckpt (iteration 1M).
+#
+# LiToDiTTrainer in mode "af": a MultiHeadFullSelfDiffusionTransformer trained with the MeanFlow
+# objective on top of the frozen LiTo tokenizer, conditioned on one RGBA view through DINOv2.
+#
+# The average-velocity target needs a forward-mode JVP through the transformer. The released teacher was
+# trained with a Triton JVP flash-attention kernel that is not part of this release; this config uses
+# `jvp_attn_backend: "math"` (PyTorch SDPA), which computes the same JVP more slowly and with more memory.
+#
+# Scale: the released teacher trained on 32 nodes x 8 GPUs = 256 GPUs, batch size 1 per GPU, for 1M
+# iterations. `num_nodes` below is the single-node default: set it to your node count (README, "Training").
+#
+# Data: same split dicts as the FLiTo recipes; set FLITO_DATA_ROOT or edit the paths (README, "Training data").
+# Downloaded at start-up: the LiTo tokenizer (Hugging Face) and DINOv2 (torch.hub).
+
+name: lito_meanflow
+wandb_name: ${name}
+wandb_project: flito
+wandb_entity: null  # your W&B entity (team or user), or null
+num_nodes: 1
+strategy: 'ddp'
+ddp_timeout_min: 60
+precision: 'bf16-mixed'
+seed: 0
+fast_dev_run: 0
+limit_val_batches: 10
+overfit_batches: 0
+debug: False
+profiler: null
+accumulate_grad_batches: 1
+save_top_k: -1
+model_saving_monitor_loss: "valid/fid"
+resume_checkpoint_url: null
+data_config:
+  target: lito.datasets.obj_wdset.ObjIterableDataModule
+  params:
+    method: 'wdset'
+    split_dict_urls:
+       - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverse/diffuse_light/sphere_views/split.json"
+       - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverse/trellis_light/sphere_views/split.json"
+       - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverse/random_light/sphere_views/split.json"
+       - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverseXLGitHub/random_light/sphere_views/split.json"
+       - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverse/diffuse_light/cond_views/split.json"
+       - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverse/trellis_light/cond_views/split.json"
+       - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverse/random_light/cond_views/split.json"
+       - "${oc.env:FLITO_DATA_ROOT,data}/TRELLIS500KObjaverseXLGitHub/random_light/cond_views/split.json"
+    train_dataset_config:
+      batch_size: 1
+      mode: 'lito_img_cond_ldm_with_rgbd_cond_or_sphere'
+      num_sphere_views: 1
+      num_cond_views: 1
+      target_width_px: ${cond_width_px}
+      target_height_px: ${cond_height_px}
+      max_num_voxels: 50000
+      nsamples: -1
+      wds_buffer_size: 64
+      img_cond_ldm_cam_transformation: z_up
+      img_cond_ldm_scene_renormalize_scale_threshold: 0.7
+      debug_byte_dict_repeat: 1
+      wds_sample_life: 8
+    train_dataloader_config:
+      batch_size: ${data_config.params.train_dataset_config.batch_size}
+      shuffle: False
+      collate_fn: lito.datasets.base.list_collate
+      num_workers: 4
+      pin_memory: True
+      drop_last: False
+      prefetch_factor: 4
+      persistent_workers: True
+      wds_shuffle_buffer_size: 32
+      prebatched: True
+      in_order: False
+    valid_dataset_config:
+      batch_size: ${data_config.params.train_dataset_config.batch_size}
+      mode: ${data_config.params.train_dataset_config.mode}
+      num_sphere_views: 4
+      num_cond_views: 4
+      target_width_px: ${cond_width_px}
+      target_height_px: ${cond_height_px}
+      max_num_voxels: ${data_config.params.train_dataset_config.max_num_voxels}
+      nsamples: ${data_config.params.train_dataset_config.nsamples}
+      wds_buffer_size: 0
+      img_cond_ldm_cam_transformation: ${data_config.params.train_dataset_config.img_cond_ldm_cam_transformation}
+      img_cond_ldm_scene_renormalize_scale_threshold: ${data_config.params.train_dataset_config.img_cond_ldm_scene_renormalize_scale_threshold}
+    valid_dataloader_config:
+      batch_size: ${data_config.params.valid_dataset_config.batch_size}
+      shuffle: ${data_config.params.train_dataloader_config.shuffle}
+      collate_fn: ${data_config.params.train_dataloader_config.collate_fn}
+      num_workers: 1
+      pin_memory: ${data_config.params.train_dataloader_config.pin_memory}
+      drop_last: ${data_config.params.train_dataloader_config.drop_last}
+      prefetch_factor: 1
+      persistent_workers: ${data_config.params.train_dataloader_config.persistent_workers}
+      wds_shuffle_buffer_size: 0
+      prebatched: ${data_config.params.train_dataloader_config.prebatched}
+      in_order: False
+
+patch_encoder_name: "dinov2_vitl14_reg_rgba_4_11_17_23"
+dim_cond_token: 5120
+cond_width_px: 518
+cond_height_px: 518
+plm_config:
+  target: lito.trainers.lito_dit_trainer.LiToDiTTrainer
+  params:
+    pretrained_model_checkpoint_url: "https://huggingface.co/apple/FLiTo/resolve/v1.0/lito_new.ckpt"  # LiTo tokenizer
+    num_latent: 8192
+    latent_mean: 0.0661
+    latent_std: 1.6464
+    sample_posterior: True
+    std_posterior: null
+    patch_encoder_name: ${patch_encoder_name}
+    num_cond_views: 1
+    cond_width_px: ${cond_width_px}
+    cond_height_px: ${cond_height_px}
+    mode: "af"
+    imf_inst_v_mode: "from_u"
+    imf_helper_config:
+      time_normal_mean: 0.4
+      time_normal_std: 1.0
+      time_instantaneous_ratio: 0.5
+      time_distribution: "logit_normal"
+      cfg_beta: 1.0
+      cfg_max_scale: 1.0
+      cfg_distribution: "none"
+      af_ks: 250_000
+      af_ke: 500_000
+      af_gamma: 25
+      af_eps: 0.005
+      min_delta_time: 0.01
+      af_min_mf_start: 500_000  # what the released teacher trained with (its recorded config)
+    velocity_estimator_config:
+      target: lito.models.dit_imf.MultiHeadFullSelfDiffusionTransformer
+      params:
+        num_latent: null
+        dim_latent: null
+        dim_cond_token: ${dim_cond_token}
+        patch_size: 1
+        num_time_start_tokens: 32
+        num_time_end_tokens: 32
+        num_time_delta_tokens: 32
+        num_cfg_scale_tokens: 0
+        num_cfg_start_time_tokens: 0
+        num_cfg_end_time_tokens: 0
+        use_adaln_time_start: False
+        use_adaln_time_end: False
+        use_adaln_time_delta: False
+        use_adaln_cfg_scale: False
+        use_adaln_cfg_start_time: False
+        use_adaln_cfg_end_time: False
+        num_shared_blocks: 30
+        num_modality_blocks: 0
+        num_modalities: 1
+        dim_hidden: 1536
+        num_self_heads: 24
+        use_rmsnorm: True
+        use_swiglu: True
+        norm_type: "rmsnorm"
+        mlp_ratio: 3
+        learn_positional_encoding: False
+    ema_decay: 0.999
+    eval_ema: True
+    cfg_scale: 1.0
+    t_eps: 0
+    debug: False
+    optim_config:
+      jvp_attn_backend: "math"  # see LiToDiTTrainer.af_compute_loss
+      num_tokenizer_points: null
+      st_init_coord_src: "sample_xyz"
+      st_num_sample_points_for_occ: 100_000
+      stg_mf_sampling_method: "euler"
+      stg_mf_sampling_steps: 1
+      stg_fm_sampling_method: "heun"
+      stg_fm_sampling_steps: 100
+      st_sampling_method: "heun"
+      st_sampling_steps: 100
+      fid_width_px: 518
+      fid_height_px: 518
+      patch_encoder_use_grad_checkpointing: False
+      dit_cond_use_grad_checkpointing: False
+      imf_max_abs_dt_dudt: 30
+      imf_cond_drop_prob: 0
+      use_apt_fn: True
+      max_sampling_num_batches: 2
+      batch_size: ${data_config.params.train_dataloader_config.batch_size}
+      lr: 1e-4
+      max_epochs: -1
+      max_steps: -1
+      gradient_clip_val: 10.
+      num_sanity_val_steps: 2
+      val_check_interval: 2500
+      monitor_loss_name: 'loss/total_loss'
+      weight_decay: 0.01
+      beta1: 0.9
+      beta2: 0.95
+      plot_lr: False
+      lr_scheduler_config:
+        target: lito.script_utils.lr_scheduler.LinearWarmup
+        params:
+          max_lr: ${plm_config.params.optim_config.lr}
+          min_lr: 1e-6
+          warmup_steps: 5000

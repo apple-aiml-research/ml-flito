@@ -1,0 +1,47 @@
+For licensing of Apple's modifications see the LICENSE file at the root of this repository.
+Modifications Copyright (C) 2026 Apple Inc. All Rights Reserved.
+
+Makes github.com/pedronaugusto/mtlgemm (MIT) build against PyTorch 2.9 / 2.10; this environment pins 2.9.1. mtlgemm
+calls at::mps::dispatch_sync_with_rethrow, which PyTorch exports in that namespace from 2.11 (pytorch/pytorch#167445).
+Earlier versions export it as at::native::mps::dispatch_sync_with_rethrow, declared in ATen/native/mps/OperationUtils.h,
+a header that is not ARC-safe, so the declaration is written out here instead; mtlgemm's own torch floor on macOS goes
+from 2.11 to 2.9 to match. Applied by env/scripts/setup_mtlgemm.sh (`patch -p1` in the source folder).
+--- a/flex_gemm/kernels/metal/common/metal_context.mm
++++ b/flex_gemm/kernels/metal/common/metal_context.mm
+@@ -1,5 +1,7 @@
+ #import "metal_context.h"
+ #import <ATen/mps/MPSStream.h>
++// torch < 2.11 declares dispatch_sync_with_rethrow in at::native::mps (ATen/native/mps/OperationUtils.h, not ARC-safe)
++namespace at { namespace native { namespace mps { void dispatch_sync_with_rethrow(dispatch_queue_t queue, void (^block)()); } } }
+ #include <stdexcept>
+ #include <dlfcn.h>
+ #include "dtypes.h"
+@@ -254,7 +256,7 @@
+     uint64_t grid_size = ((thread_count + threadgroup_size - 1) / threadgroup_size) * threadgroup_size;
+ 
+     auto* stream = at::mps::getCurrentMPSStream();
+-    at::mps::dispatch_sync_with_rethrow(stream->queue(), ^() {
++    at::native::mps::dispatch_sync_with_rethrow(stream->queue(), ^() {
+         @autoreleasepool {
+             stream->endKernelCoalescing();
+             id<MTLCommandBuffer> cmdbuf = stream->commandBuffer();
+@@ -277,7 +279,7 @@
+     auto pso = pipeline(kernel_name);
+ 
+     auto* stream = at::mps::getCurrentMPSStream();
+-    at::mps::dispatch_sync_with_rethrow(stream->queue(), ^() {
++    at::native::mps::dispatch_sync_with_rethrow(stream->queue(), ^() {
+         @autoreleasepool {
+             // Close any encoder PyTorch's kernel-coalescing layer left open
+             // on the current cmdbuf; without this, computeCommandEncoder
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -26,7 +26,7 @@
+     # at::mps::dispatch_sync_with_rethrow which was added to that namespace
+     # in PyTorch 2.11.0 (pytorch/pytorch#167445, merged 2025-11-11). Earlier
+     # stable versions (2.6 – 2.10) only expose it via at::native::mps::.
+-    "torch>=2.11.0; platform_system == 'Darwin'",
++    "torch>=2.9.0; platform_system == 'Darwin'",
+     "torch>=2.4.0; platform_system != 'Darwin'",
+     "triton>=3.2.0; platform_system == 'Linux'",
+     "triton-windows>=3.2.0; platform_system == 'Windows'",
