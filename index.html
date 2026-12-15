@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLiTo: Fast High-Fidelity 3D Generation via Image Supervision</title>
+<style>
+  /* Styled after the LiTo project page: a centered text column, bold black headings,
+     thin black rules between sections, rounded media and gray controls. */
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         font-size: 16px; line-height: 1.5; color: #444; background: #fff;
+         -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  a { color: #000; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  h1, h2, h3 { font-weight: 700; color: #000; margin: 0; }
+  h1 { font-size: 2.5rem; line-height: 1.2; text-wrap: balance; }
+  h2 { font-size: 2rem; line-height: 1.3; }
+  h3 { font-size: 1.5rem; line-height: 1.3; margin-bottom: .5rem; }
+  p { margin: 0; line-height: 1.6; }
+  sup { position: relative; top: -.5em; font-size: .75em; line-height: 0; vertical-align: baseline; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  button, input { font: inherit; margin: 0; }
+  header, .sub-header, .intro, .tool, .results-bar, #scenes, footer { padding: 0 30px; }
+  /* Title, authors and intro use the LiTo page's 980px column; the results use the Size width. */
+  .container { max-width: 980px; margin: 0 auto; }
+  header { padding-top: 26px; padding-bottom: 10px; }
+  header .container { display: flex; gap: 12px 20px; align-items: center; justify-content: space-between; }
+  .links { display: flex; gap: 20px; }
+  .links li { display: flex; gap: 5px; align-items: center; }
+  .links img { height: 16px; }
+  .sub-header .container { padding: 20px 0 24px; }
+  .authors { display: flex; flex-wrap: wrap; gap: 5px; color: #000; }
+  .authors li:not(:last-child)::after { content: ",\00a0"; }
+  .affiliations { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-top: .5rem; }
+  .intro .container { padding: 24px 0 48px; }
+  .teaser { display: block; width: 100%; height: auto; }
+  .intro p { margin-top: 32px; }
+  .intro strong, .tool strong { color: #000; }
+  .intro a, .tool p a { color: #0056b3; text-decoration: underline; }
+  .tool .container { padding: 48px 0; border-top: 1px solid #000; }
+  .tool p { margin-top: 16px; }
+  .photos { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 24px; }
+  .photos img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; }
+  .tour { display: block; width: 100%; height: auto; margin-top: 16px; border-radius: 8px; background: #1c1d20; }
+  /* Keeps the playback controls in view while scrolling the scenes; top: -1px hides its top rule once stuck. */
+  .results-bar { position: sticky; top: -1px; z-index: 10; background: #fff; }
+  /* Same width as the scenes at the default size. */
+  .results-bar-inner { max-width: 1400px; margin: 0 auto; padding: 16px 0; border-top: 1px solid #000; border-bottom: 1px solid #dee2e6;
+           display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+  /* Playback controls: one family of soft gray pills, in the style of Apple's segmented controls and sliders. */
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; font-size: 14px; }
+  .control { display: flex; gap: 10px; align-items: center; color: #6e6e73; font-weight: 500; }
+  #play { display: flex; gap: 6px; align-items: center; justify-content: center; min-width: 88px; height: 32px; padding: 0 14px 0 12px;
+          border: 0; border-radius: 999px; background: #f0f0f2; color: #1d1d1f; font-weight: 500; cursor: pointer; transition: background .15s; }
+  #play:hover { background: #e5e5ea; }
+  #play:active { background: #d8d8dd; }
+  #play svg { width: 16px; height: 16px; fill: currentColor; }
+  .segmented { display: flex; padding: 2px; border-radius: 999px; background: #f0f0f2; }
+  .segmented label { position: relative; cursor: pointer; }
+  .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+  .segmented span { display: block; padding: 0 11px; line-height: 28px; border-radius: 999px; color: #1d1d1f;
+          transition: background .15s, box-shadow .15s; }
+  .segmented label:hover input:not(:checked) + span { background: #e5e5ea; }
+  .segmented input:checked + span { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.14), 0 0 0 .5px rgba(0,0,0,.06); }
+  #play:focus-visible, #size:focus-visible, .segmented input:focus-visible + span { outline: 2px solid #0056b3; outline-offset: 2px; }
+  /* --fill (set in JS) paints the track up to the thumb. */
+  #size { -webkit-appearance: none; appearance: none; width: 120px; height: 16px; background: transparent; cursor: pointer; }
+  #size::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
+          background: linear-gradient(to right, #1d1d1f var(--fill, 50%), #d2d2d7 var(--fill, 50%)); }
+  #size::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -6px;
+          border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3), 0 0 0 .5px rgba(0,0,0,.1); }
+  #size::-moz-range-track { height: 4px; border-radius: 2px; background: #d2d2d7; }
+  #size::-moz-range-progress { height: 4px; border-radius: 2px; background: #1d1d1f; }
+  #size::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #fff;
+          box-shadow: 0 1px 3px rgba(0,0,0,.3), 0 0 0 .5px rgba(0,0,0,.1); }
+  .scene { max-width: var(--width, 1400px); margin: 0 auto; padding: 40px 0 48px; scroll-margin-top: var(--bar-height, 0px); }
+  .scene + .scene { border-top: 1px solid #dee2e6; }
+  /* Input column is as wide as the video is tall (columns set in JS from the tile widths). */
+  .scene-grid { display: grid; grid-template-columns: var(--columns); gap: 10px 16px; }
+  .colheads { grid-area: 1 / 2; display: grid; align-items: end; font-weight: 600; color: #333; }
+  .colheads span { text-align: center; }
+  .input { grid-area: 2 / 1; background: #f5f5f5; }
+  .results { grid-area: 2 / 2; align-self: start; background: #fff; }
+  .input, .results { position: relative; border: 1px solid #dee2e6; border-radius: 8px; overflow: hidden; }
+  /* Absolutely positioned so the image never makes the row taller than the video. */
+  .input img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+  .results video { width: 100%; display: block; }
+  .tiles { position: absolute; inset: 0; display: grid; pointer-events: none; }
+  .tiles div { position: relative; }
+  .tiles .hlbox { border-radius: 8px; box-shadow: inset 0 0 0 3px #0056b3; }
+  .tiles .divider { border-left: 2px dashed #ced4da; margin-left: 50%; }
+  .tiles span, .input span { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 3px 8px;
+           border-radius: 4px; background: rgba(0,0,0,.7); color: #fff; font-size: 12px; font-weight: 600; line-height: 1.4; }
+  .tiles .hl span { background: #0056b3; font-weight: 700; }
+  .credit { margin: 16px 0 0; text-align: center; color: #333; }
+  footer .container { padding: 24px 0 40px; border-top: 1px solid #000; font-size: 14px; color: #6c757d; }
+  footer p + p { margin-top: 12px; }
+  footer a { color: inherit; text-decoration: underline; }
+  @media (max-width: 768px) {
+    header, .sub-header, .intro, .tool, .results-bar, #scenes, footer { padding-left: 15px; padding-right: 15px; }
+    .photos { grid-template-columns: repeat(4, 1fr); }
+    header { padding-top: 16px; }
+    h1 { font-size: 2rem; }
+    header .container { flex-direction: column; align-items: flex-start; }
+    .results-bar { position: static; }
+    .scene { padding: 32px 0; scroll-margin-top: 0; }
+    /* Stack the input above the results so the tiles stay readable. */
+    .scene-grid { grid-template-columns: 1fr; }
+    .colheads, .input, .results { grid-area: auto; }
+    .input { order: -1; aspect-ratio: 1; }
+    .tiles span, .input span { left: 4px; bottom: 4px; max-width: calc(100% - 8px); padding: 2px 5px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="container">
+    <h1>FLiTo: Fast High-Fidelity 3D Generation via Image Supervision</h1>
+    <nav>
+      <ul class="links">
+        <li><img src="assets/apple-icon.svg" alt=""><a href="https://machinelearning.apple.com/" target="_blank" rel="noopener">Paper</a></li>
+        <!-- assets/github-icon.svg is GitHub's own GitHub_Invertocat_Black.svg, unmodified, from GitHub_Logos.zip at https://brand.github.com/foundations/logo -->
+        <li><img src="assets/github-icon.svg" alt=""><a href="https://github.com/apple-aiml-research/ml-flito" target="_blank" rel="noopener">Code</a></li>
+        <!-- assets/huggingface-icon.svg is Hugging Face's own hf-logo-monochrome.svg, unmodified, from https://huggingface.co/brand -->
+        <li><img src="assets/huggingface-icon.svg" alt=""><a href="https://huggingface.co/apple/FLiTo" target="_blank" rel="noopener">Models</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<section class="sub-header">
+  <div class="container">
+    <ul class="authors">
+      <li>Dorian Chan<sup>1*</sup></li>
+      <li>Niki Nezakati<sup>2*</sup></li>
+      <li>Muhammed Kocabas<sup>1</sup></li>
+      <li>Vishwanath Saragadam<sup>2</sup></li>
+      <li>Oncel Tuzel<sup>1</sup></li>
+      <li>Jen-Hao Rick Chang<sup>1*</sup></li>
+    </ul>
+    <p class="affiliations"><span><sup>1</sup>Apple</span><span><sup>2</sup>University of California, Riverside</span></p>
+    <p class="affiliations"><span><sup>*</sup>Equal contribution</span></p>
+  </div>
+</section>
+<main>
+  <section class="intro">
+    <div class="container">
+      <img class="teaser" src="assets/teaser.png" width="1516" height="570" alt="FLiTo teaser figure">
+<!--      <p>-->
+<!--        Recent advances in latent 3D generative modeling have enabled high-quality 3D content generation from images.-->
+<!--        However, state-of-the-art models typically require many generation steps, resulting in substantial inference cost and limiting their use in interactive applications.-->
+<!--        While distillation can reduce the number of sampling steps, generation quality degrades significantly in the few-step regime, particularly for single-step generation.-->
+<!--        In this work, we study how 2D supervision can be effectively incorporated to improve single- and few-step latent 3D generation.-->
+<!--        We derive a variational objective that naturally unifies conditioning-image reconstruction with distribution matching against a teacher 3D generator.-->
+<!--        Building on this formulation, we incorporate complementary forms of 2D supervision, including feature-distribution matching, semantic consistency, and human preference.-->
+<!--        Through extensive ablations, we analyze the contribution of each supervision signal and show that 2D supervision is particularly effective in the challenging single-step regime.-->
+<!--        Our final single-step generator achieves state-of-the-art speed and generation quality among single-step 3D generators, reducing FID by 47% over the strongest baseline while running in 67.5 ms on an NVIDIA B200 GPU and 2.5 seconds on an MacBook Pro with M5 Max.-->
+<!--      </p>-->
+      <p>
+        We found that the performance of recent image-to-3D generative models degrade rapidly when we reduce the number of sampling steps, regardless of distillation.
+        In this work, we study how 2D supervision can be effectively incorporated to improve single- and few-step latent 3D generation.
+        We derive a variational objective that naturally unifies conditioning-image reconstruction with distribution matching against a teacher 3D generator.
+        Building on this formulation, we incorporate complementary forms of 2D supervision, including feature-distribution matching, semantic consistency, and human preference.
+        Our single-step generator achieves state-of-the-art speed and generation quality among single-step 3D generators, <strong> reducing FID by 47% over the strongest baseline while running in 67.5 ms on an NVIDIA B200 GPU and 2.5 seconds on an MacBook Pro with M5 Max.</strong>
+      </p>
+      <p>
+        <strong><a href="https://github.com/apple-aiml-research/ml-flito#installation" target="_blank" rel="noopener">Try our demo on your Mac!</a></strong>
+        <video class="tour" src="assets/demo/demo_1080p_cropped.mov" width="1920" height="1080" autoplay muted loop playsinline></video>
+      </p>
+    </div>
+  </section>
+  <section class="tool" id="tool">
+    <div class="container">
+      <h2><a href="#tool">FLiTo as a 3D generation tool for LLMs</a></h2>
+      <p>The example showcases FLiTo's capability as a tool for an LLM.
+        Here, we captured 7 photos of our break room.
+        Claude wrote a 3js code that has coarse shape and texture (shown in the demo),
+        and then called FLiTo as a tool to generate individual objects separately,
+        benefiting from FLiTo's speed and quality. The entire generation was done on Mac.
+      </p>
+      <p>
+        <strong><a href="coffee_room/index.html" target="_blank" rel="noopener">See the 3D room for yourself!</a></strong>
+      </p>
+      <div class="photos">
+        <img src="assets/coffee_room/IMG_6650.jpg" alt="Input photo 1" loading="lazy">
+        <img src="assets/coffee_room/IMG_6651.jpg" alt="Input photo 2" loading="lazy">
+        <img src="assets/coffee_room/IMG_6652.jpg" alt="Input photo 3" loading="lazy">
+        <img src="assets/coffee_room/IMG_6653.jpg" alt="Input photo 4" loading="lazy">
+        <img src="assets/coffee_room/IMG_6654.jpg" alt="Input photo 5" loading="lazy">
+        <img src="assets/coffee_room/IMG_6655.jpg" alt="Input photo 6" loading="lazy">
+        <img src="assets/coffee_room/IMG_6656.jpg" alt="Input photo 7" loading="lazy">
+      </div>
+      <video class="tour" src="assets/coffee_room/screen_recording_720p_v3_web.mp4" width="1280" height="960" autoplay muted loop playsinline></video>
+    </div>
+  </section>
+  <section id="results">
+    <div class="results-bar">
+      <div class="results-bar-inner">
+        <h2><a href="#results">Results</a></h2>
+        <div class="controls">
+          <button id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M8 19c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2s-2 .9-2 2v10c0 1.1.9 2 2 2zm6-12v10c0 1.1.9 2 2 2s2-.9 2-2V7c0-1.1-.9-2-2-2s-2 .9-2 2z"/></svg><span id="play-label">Pause</span></button>
+          <div class="control">
+            <span id="speed-label">Speed</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="speed-label">
+              <label><input type="radio" name="speed" value="0.25"><span>0.25×</span></label>
+              <label><input type="radio" name="speed" value="0.5"><span>0.5×</span></label>
+              <label><input type="radio" name="speed" value="1" checked><span>1×</span></label>
+              <label><input type="radio" name="speed" value="2"><span>2×</span></label>
+            </div>
+          </div>
+          <label class="control">Size <input id="size" type="range" min="500" max="2400" value="1400"></label>
+        </div>
+      </div>
+    </div>
+    <div id="scenes"></div>
+  </section>
+</main>
+<footer>
+  <div class="container">
+    <p>
+      Except for photos of our break room, all other input photos used for generation on this website are from <a href="https://www.pexels.com/" target="_blank" rel="noopener">Pexels</a>
+      or <a href="https://unsplash.com/" target="_blank" rel="noopener">Unsplash</a>, and were licensed under either the
+      <a href="https://www.pexels.com/license/" target="_blank" rel="noopener">Pexels License</a> or the
+      <a href="https://unsplash.com/license" target="_blank" rel="noopener">Unsplash License</a> as of the time of publication
+      (October 2026); each is credited with its result. The break room photos were taken by the authors.
+      <br>
+      All generated samples are licensed under the
+      <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank" rel="noopener">Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License</a>.
+    </p>
+    <p>Copyright © 2026 Apple Inc. All rights reserved.</p>
+  </div>
+</footer>
+<script>
+const DATA = {
+ "widths": [
+  518,
+  518,
+  60,
+  518
+ ],
+ "tile": 518,
+ "rows": 3,
+ "upperStart": 3,
+ "scenes": [
+  {
+   "id": "citrus",
+   "name": "Citrus",
+   "credit": "Alexey Demidov",
+   "url": "https://www.pexels.com/photo/a-citrus-fruits-and-apple-on-the-table-11051737/",
+   "input": "videos/citrus_input.jpg",
+   "video": "videos/citrus.mp4",
+   "tiles": [
+    [
+     {
+      "name": "Ours (1-step)",
+      "highlight": true
+     },
+     {
+      "name": "Ours (4-step)",
+      "highlight": true
+     },
+     null,
+     {
+      "name": "LiTo (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "SAM3D-Distill (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "SAM3D-Distill (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "SAM3D (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "MDT-dist (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "MDT-dist (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "TRELLIS (20-step)",
+      "highlight": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "moth",
+   "name": "Peacock Butterfly",
+   "credit": "Erik Karits",
+   "url": "https://www.pexels.com/photo/nature-flowers-animal-plant-10959293/",
+   "input": "videos/moth_input.jpg",
+   "video": "videos/moth.mp4",
+   "tiles": [
+    [
+     {
+      "name": "Ours (1-step)",
+      "highlight": true
+     },
+     {
+      "name": "Ours (4-step)",
+      "highlight": true
+     },
+     null,
+     {
+      "name": "LiTo (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "SAM3D-Distill (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "SAM3D-Distill (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "SAM3D (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "MDT-dist (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "MDT-dist (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "TRELLIS (20-step)",
+      "highlight": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "pumpkins",
+   "name": "Pumpkins",
+   "credit": "Fraizer Dunleavy",
+   "url": "https://unsplash.com/photos/yellow-and-green-pumpkin-on-brown-wooden-table-3tQ_40QpJhQ",
+   "input": "videos/pumpkins_input.jpg",
+   "video": "videos/pumpkins.mp4",
+   "tiles": [
+    [
+     {
+      "name": "Ours (1-step)",
+      "highlight": true
+     },
+     {
+      "name": "Ours (4-step)",
+      "highlight": true
+     },
+     null,
+     {
+      "name": "LiTo (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "SAM3D-Distill (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "SAM3D-Distill (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "SAM3D (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "MDT-dist (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "MDT-dist (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "TRELLIS (20-step)",
+      "highlight": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "statue",
+   "name": "Still-life with figurine",
+   "credit": "\u041b\u0435\u0441\u044f \u0422\u0435\u0440\u0435\u0445\u043e\u0432\u0430",
+   "url": "https://www.pexels.com/photo/gray-figurine-on-the-table-6927938/",
+   "input": "videos/statue_input.jpg",
+   "video": "videos/statue.mp4",
+   "tiles": [
+    [
+     {
+      "name": "Ours (1-step)",
+      "highlight": true
+     },
+     {
+      "name": "Ours (4-step)",
+      "highlight": true
+     },
+     null,
+     {
+      "name": "LiTo (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "SAM3D-Distill (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "SAM3D-Distill (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "SAM3D (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "MDT-dist (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "MDT-dist (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "TRELLIS (20-step)",
+      "highlight": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "fruits",
+   "name": "Still-life with fruits and nuts",
+   "credit": "Matvei",
+   "url": "https://www.pexels.com/photo/elegant-still-life-with-grapes-and-tableware-37511476/",
+   "input": "videos/fruits_input.jpg",
+   "video": "videos/fruits.mp4",
+   "tiles": [
+    [
+     {
+      "name": "Ours (1-step)",
+      "highlight": true
+     },
+     {
+      "name": "Ours (4-step)",
+      "highlight": true
+     },
+     null,
+     {
+      "name": "LiTo (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "SAM3D-Distill (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "SAM3D-Distill (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "SAM3D (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "MDT-dist (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "MDT-dist (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "TRELLIS (20-step)",
+      "highlight": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "pottery",
+   "name": "Pottery",
+   "credit": "Brunxs",
+   "url": "https://www.pexels.com/photo/colorful-ceramic-pots-with-succulents-arrangement-38243205/",
+   "input": "videos/pottery_input.jpg",
+   "video": "videos/pottery.mp4",
+   "tiles": [
+    [
+     {
+      "name": "Ours (1-step)",
+      "highlight": true
+     },
+     {
+      "name": "Ours (4-step)",
+      "highlight": true
+     },
+     null,
+     {
+      "name": "LiTo (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "SAM3D-Distill (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "SAM3D-Distill (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "SAM3D (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "MDT-dist (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "MDT-dist (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "TRELLIS (20-step)",
+      "highlight": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "coffee",
+   "name": "Coffee",
+   "credit": "Fariz Arrazy",
+   "url": "https://www.pexels.com/photo/elegant-latte-art-in-yellow-cup-on-white-table-38443222/",
+   "input": "videos/coffee_input.jpg",
+   "video": "videos/coffee.mp4",
+   "tiles": [
+    [
+     {
+      "name": "Ours (1-step)",
+      "highlight": true
+     },
+     {
+      "name": "Ours (4-step)",
+      "highlight": true
+     },
+     null,
+     {
+      "name": "LiTo (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "SAM3D-Distill (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "SAM3D-Distill (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "SAM3D (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "MDT-dist (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "MDT-dist (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "TRELLIS (20-step)",
+      "highlight": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "fruit_board",
+   "name": "Fruit board",
+   "credit": "Jan-Willem van Braak",
+   "url": "https://unsplash.com/photos/a-table-with-fruits-and-a-kettle-gOBJ2km-bzg",
+   "input": "videos/fruit_board_input.jpg",
+   "video": "videos/fruit_board.mp4",
+   "tiles": [
+    [
+     {
+      "name": "Ours (1-step)",
+      "highlight": true
+     },
+     {
+      "name": "Ours (4-step)",
+      "highlight": true
+     },
+     null,
+     {
+      "name": "LiTo (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "SAM3D-Distill (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "SAM3D-Distill (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "SAM3D (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "MDT-dist (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "MDT-dist (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "TRELLIS (20-step)",
+      "highlight": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "leaf",
+   "name": "Leaf",
+   "credit": "Dhaval Maru",
+   "url": "https://www.pexels.com/photo/selective-focus-photo-of-a-plant-s-leaves-7023669/",
+   "input": "videos/leaf_input.jpg",
+   "video": "videos/leaf.mp4",
+   "tiles": [
+    [
+     {
+      "name": "Ours (1-step)",
+      "highlight": true
+     },
+     {
+      "name": "Ours (4-step)",
+      "highlight": true
+     },
+     null,
+     {
+      "name": "LiTo (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "SAM3D-Distill (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "SAM3D-Distill (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "SAM3D (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "MDT-dist (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "MDT-dist (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "TRELLIS (20-step)",
+      "highlight": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "palm",
+   "name": "Palm tree",
+   "credit": "Hugh Whyte",
+   "url": "https://unsplash.com/photos/coconut-palm-tree-by-ocean-0Utk4uFSavk",
+   "input": "videos/palm_input.jpg",
+   "video": "videos/palm.mp4",
+   "tiles": [
+    [
+     {
+      "name": "Ours (1-step)",
+      "highlight": true
+     },
+     {
+      "name": "Ours (4-step)",
+      "highlight": true
+     },
+     null,
+     {
+      "name": "LiTo (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "SAM3D-Distill (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "SAM3D-Distill (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "SAM3D (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "MDT-dist (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "MDT-dist (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "TRELLIS (20-step)",
+      "highlight": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "lighthouse",
+   "name": "Lighthouse",
+   "credit": "Jamo Images",
+   "url": "https://unsplash.com/photos/white-lighthouse-on-rocky-shore-f2CPkHubfLc",
+   "input": "videos/lighthouse_input.jpg",
+   "video": "videos/lighthouse.mp4",
+   "tiles": [
+    [
+     {
+      "name": "Ours (1-step)",
+      "highlight": true
+     },
+     {
+      "name": "Ours (4-step)",
+      "highlight": true
+     },
+     null,
+     {
+      "name": "LiTo (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "SAM3D-Distill (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "SAM3D-Distill (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "SAM3D (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "MDT-dist (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "MDT-dist (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "TRELLIS (20-step)",
+      "highlight": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "mountain",
+   "name": "Mountain",
+   "credit": "Marek Piwnicki",
+   "url": "https://unsplash.com/photos/snowy-mountain-peak-in-golden-light-z9sDDcQR7Sk",
+   "input": "videos/mountain_input.jpg",
+   "video": "videos/mountain.mp4",
+   "tiles": [
+    [
+     {
+      "name": "Ours (1-step)",
+      "highlight": true
+     },
+     {
+      "name": "Ours (4-step)",
+      "highlight": true
+     },
+     null,
+     {
+      "name": "LiTo (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "SAM3D-Distill (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "SAM3D-Distill (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "SAM3D (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "MDT-dist (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "MDT-dist (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "TRELLIS (20-step)",
+      "highlight": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "surfboards",
+   "name": "Surfboards",
+   "credit": "Ridwan Nugraha",
+   "url": "https://www.pexels.com/photo/processed-with-vsco-with-a6pro-preset-28195494/",
+   "input": "videos/surfboards_input.jpg",
+   "video": "videos/surfboards.mp4",
+   "tiles": [
+    [
+     {
+      "name": "Ours (1-step)",
+      "highlight": true
+     },
+     {
+      "name": "Ours (4-step)",
+      "highlight": true
+     },
+     null,
+     {
+      "name": "LiTo (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "SAM3D-Distill (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "SAM3D-Distill (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "SAM3D (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "MDT-dist (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "MDT-dist (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "TRELLIS (20-step)",
+      "highlight": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "butterfly",
+   "name": "Butterfly",
+   "credit": "Vijay Kukkala",
+   "url": "https://www.pexels.com/photo/elegant-butterfly-perched-on-flower-in-vibrant-garden-29597467/",
+   "input": "videos/butterfly_input.jpg",
+   "video": "videos/butterfly.mp4",
+   "tiles": [
+    [
+     {
+      "name": "Ours (1-step)",
+      "highlight": true
+     },
+     {
+      "name": "Ours (4-step)",
+      "highlight": true
+     },
+     null,
+     {
+      "name": "LiTo (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "SAM3D-Distill (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "SAM3D-Distill (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "SAM3D (20-step)",
+      "highlight": false
+     }
+    ],
+    [
+     {
+      "name": "MDT-dist (1-step)",
+      "highlight": false
+     },
+     {
+      "name": "MDT-dist (4-step)",
+      "highlight": false
+     },
+     null,
+     {
+      "name": "TRELLIS (20-step)",
+      "highlight": false
+     }
+    ]
+   ]
+  }
+ ]
+};
+const sceneList = document.getElementById("scenes");
+const playBtn = document.getElementById("play");
+const playIcon = document.getElementById("play-icon");
+const playLabel = document.getElementById("play-label");
+const PLAY_PATH = "M8 6.82v10.36c0 .79.87 1.27 1.54.84l8.14-5.18c.62-.39.62-1.29 0-1.69L9.54 5.98C8.87 5.55 8 6.03 8 6.82z";
+const PAUSE_PATH = "M8 19c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2s-2 .9-2 2v10c0 1.1.9 2 2 2zm6-12v10c0 1.1.9 2 2 2s2-.9 2-2V7c0-1.1-.9-2-2-2s-2 .9-2 2z";
+let speed = +document.querySelector('input[name="speed"]:checked').value;
+let playing = true;
+
+const tileColumns = DATA.widths.map(w => w + "fr").join(" ");
+const videoWidth = DATA.widths.reduce((a, b) => a + b, 0), videoHeight = DATA.rows * DATA.tile;
+const columns = `${videoHeight}fr ${videoWidth}fr`;
+
+// Input photo license, keyed by the hostname of the photo's URL.
+const LICENSES = {
+  "www.pexels.com": { name: "Pexels License", url: "https://www.pexels.com/license/" },
+  "unsplash.com": { name: "Unsplash License", url: "https://unsplash.com/license" },
+};
+
+const allVideos = [];
+for (const scene of DATA.scenes) {
+  const sec = document.createElement("section");
+  sec.className = "scene";
+  sec.id = scene.id;
+
+  const h = document.createElement("h3");
+  const anchor = document.createElement("a");
+  anchor.href = "#" + scene.id;
+  anchor.textContent = scene.name;
+  h.appendChild(anchor);
+  sec.appendChild(h);
+
+  const grid = document.createElement("div");
+  grid.className = "scene-grid";
+  grid.style.setProperty("--columns", columns);
+  sec.appendChild(grid);
+
+  const heads = document.createElement("div");
+  heads.className = "colheads";
+  heads.style.gridTemplateColumns = tileColumns;
+  if (DATA.upperStart !== null) {
+    const s = document.createElement("span");
+    s.textContent = "Multi-step methods";
+    s.style.gridColumn = `${DATA.upperStart + 1} / -1`;
+    heads.appendChild(s);
+  }
+  grid.appendChild(heads);
+
+  const inp = document.createElement("div");
+  inp.className = "input";
+  if (scene.input) {
+    const img = document.createElement("img");
+    img.src = scene.input;
+    img.alt = scene.name + " input";
+    img.loading = "lazy";
+    inp.appendChild(img);
+  }
+  const inLabel = document.createElement("span");
+  inLabel.textContent = "Input";
+  inp.appendChild(inLabel);
+  grid.appendChild(inp);
+
+  const res = document.createElement("div");
+  res.className = "results";
+  const v = document.createElement("video");
+  v.muted = v.loop = v.playsInline = true;
+  v.preload = "metadata";
+  v.src = scene.video;
+  // Reserve the video's height before its metadata loads, so the page doesn't jump.
+  v.style.aspectRatio = `${videoWidth} / ${videoHeight}`;
+  res.appendChild(v);
+  allVideos.push(v);
+
+  const tiles = document.createElement("div");
+  tiles.className = "tiles";
+  tiles.style.gridTemplateColumns = tileColumns;
+  tiles.style.gridTemplateRows = `repeat(${DATA.rows}, 1fr)`;
+  scene.tiles.forEach((row, r) => {
+    row.forEach((tile, c) => {
+      const t = document.createElement("div");
+      t.style.gridArea = `${r + 1} / ${c + 1}`;
+      if (c === DATA.upperStart - 1) t.className = "divider";
+      if (tile) {
+        if (tile.highlight) t.className = "hl";
+        const s = document.createElement("span");
+        s.textContent = tile.name;
+        t.appendChild(s);
+      }
+      tiles.appendChild(t);
+    });
+    // One box around each run of adjacent highlighted tiles.
+    for (let c = 0; c < row.length; c++) {
+      if (!row[c]?.highlight) continue;
+      let end = c;
+      while (row[end + 1]?.highlight) end++;
+      const box = document.createElement("div");
+      box.className = "hlbox";
+      box.style.gridArea = `${r + 1} / ${c + 1} / ${r + 2} / ${end + 2}`;
+      tiles.appendChild(box);
+      c = end;
+    }
+  });
+  res.appendChild(tiles);
+  grid.appendChild(res);
+
+  if (scene.credit || scene.url) {
+    const credit = document.createElement("p");
+    credit.className = "credit";
+    credit.append("Photo credit: ");
+    if (scene.url) {
+      const a = document.createElement("a");
+      a.href = scene.url;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = scene.credit || scene.url;
+      credit.appendChild(a);
+      const license = LICENSES[new URL(scene.url).hostname];
+      if (license) {
+        const l = document.createElement("a");
+        l.href = license.url;
+        l.target = "_blank";
+        l.rel = "noopener";
+        l.textContent = license.name;
+        credit.append(" (", l, ")");
+      }
+    } else {
+      credit.append(scene.credit);
+    }
+    sec.appendChild(credit);
+  }
+  sceneList.appendChild(sec);
+}
+
+// Land scene links below the sticky results bar.
+const bar = document.querySelector(".results-bar");
+const fitBar = () => sceneList.style.setProperty("--bar-height", bar.offsetHeight + "px");
+fitBar();
+addEventListener("resize", fitBar);
+
+// Only play videos that are on screen.
+const visible = new Set();
+const observer = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    if (e.isIntersecting) { visible.add(e.target); if (playing) e.target.play().catch(() => {}); }
+    else { visible.delete(e.target); e.target.pause(); }
+  }
+}, { rootMargin: "200px" });
+allVideos.forEach(v => observer.observe(v));
+
+// Every video follows one shared clock, so all scenes stay in sync.
+let clock = 0, last = performance.now();
+function tick(now) {
+  if (playing) clock += (now - last) / 1000 * speed;
+  last = now;
+  for (const v of visible) {
+    if (!v.duration) continue;
+    const t = clock % v.duration;
+    const off = Math.abs(v.currentTime - t);
+    if (off > 0.1 && off < v.duration - 0.1) v.currentTime = t;
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+playBtn.onclick = () => {
+  playing = !playing;
+  playLabel.textContent = playing ? "Pause" : "Play";
+  playIcon.setAttribute("d", playing ? PAUSE_PATH : PLAY_PATH);
+  for (const v of visible) playing ? v.play().catch(() => {}) : v.pause();
+};
+document.querySelectorAll('input[name="speed"]').forEach(r => r.onchange = () => {
+  speed = +r.value;
+  allVideos.forEach(v => v.playbackRate = speed);
+});
+const sizeInput = document.getElementById("size");
+const applySize = () => {
+  sceneList.style.setProperty("--width", sizeInput.value + "px");
+  sizeInput.style.setProperty("--fill", (sizeInput.value - sizeInput.min) / (sizeInput.max - sizeInput.min) * 100 + "%");
+};
+sizeInput.oninput = applySize;
+applySize();
+document.addEventListener("keydown", e => {
+  if (e.key === " " && e.target.tagName !== "INPUT") { e.preventDefault(); playBtn.click(); }
+});
+</script>
+</body>
+</html>
