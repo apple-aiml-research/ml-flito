@@ -93,14 +93,32 @@ def fetch_checkpoint(
         FileNotFoundError: ``checkpoint_url`` is neither a URL nor an existing local file.
     """
     if is_http_url(checkpoint_url):
-        url_path = urlparse(checkpoint_url).path
-        target = os.path.abspath(
-            os.path.join(download_dir_root, os.path.basename(os.path.dirname(url_path)), os.path.basename(url_path))
-        )
+        target = checkpoint_cache_path(checkpoint_url=checkpoint_url, download_dir_root=download_dir_root)
         return download_utils.safe_fetch_http_file(url=checkpoint_url, target=target)
     if not os.path.isfile(checkpoint_url):
         raise FileNotFoundError(f"checkpoint {checkpoint_url!r} is neither an http(s) URL nor an existing local file")
     return checkpoint_url
+
+
+def checkpoint_cache_path(checkpoint_url: str, download_dir_root: str = "artifacts/checkpoints") -> str:
+    """
+    Where `fetch_checkpoint` keeps the download of an ``http(s)://`` checkpoint URL:
+    ``<download_dir_root>/<parent dir>/<basename>``, as an absolute path. It is complete once
+    ``<path>.download_complete`` exists (``plibs.download_utils.is_fetched(path, publish=<basename>)``).
+
+    Args:
+        checkpoint_url:
+            str, ``http(s)://`` URL of the checkpoint file.
+        download_dir_root:
+            str, Cache root for downloaded checkpoints.
+
+    Returns:
+        str, Absolute local path of the download.
+    """
+    url_path = urlparse(checkpoint_url).path
+    return os.path.abspath(
+        os.path.join(download_dir_root, os.path.basename(os.path.dirname(url_path)), os.path.basename(url_path))
+    )
 
 
 def update_config(

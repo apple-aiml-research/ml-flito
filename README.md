@@ -121,12 +121,12 @@ faster after `pixi run setup_mtlgemm`.
 
 ## Pretrained models
 
-| Generator | Description | Quality | Runtime (B200) | Runtime (M5 Max) | Download |
-| --- | --- | --- | --- | --- | --- |
-| LiTo flow-matching teacher | the multi-step flow-matching model the FLiTo models are distilled from, sampled as in the paper (25 Heun steps, CFG 3.0) | highest | 5.1 s | 188 s | [flito_teacher_fm.ckpt](https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_teacher_fm.ckpt) |
-| FLiTo 1-step | 1-step generator ("ours", 1 step, in the paper) | OK for prototyping | 0.2 s | 3.2 s | [flito_1step.ckpt](https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_1step.ckpt) |
-| FLiTo 4-step, DMD init | 4-step generator ("ours (DMD init)", 4 steps, in the paper) | OK for prototyping | 0.3 s | 8.5 s | [flito_4step_dmdinit.ckpt](https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_4step_dmdinit.ckpt) |
-| FLiTo 4-step, MF init | 4-step generator ("ours (MF init)", 4 steps, in the paper) | OK for prototyping | 0.4 s | 9 s | [flito_4step_mfinit.ckpt](https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_4step_mfinit.ckpt) |
+| Generator | Description | Quality | Runtime (B200) | Runtime (H100) | Runtime (M5 Max) | Download |
+| --- | --- | --- | --- | --- | --- | --- |
+| LiTo flow-matching teacher | the multi-step flow-matching model the FLiTo models are distilled from, sampled as in the paper (25 Heun steps, CFG 3.0) | highest | 5.1 s | 6.5 s | 188 s | [flito_teacher_fm.ckpt](https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_teacher_fm.ckpt) |
+| FLiTo 1-step | 1-step generator ("ours", 1 step, in the paper) | prototyping | 0.2 s | 0.2 s | 3.2 s | [flito_1step.ckpt](https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_1step.ckpt) |
+| FLiTo 4-step, DMD init | 4-step generator ("ours (DMD init)", 4 steps, in the paper) | prototyping | 0.3 s | 0.4 s | 8.5 s | [flito_4step_dmdinit.ckpt](https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_4step_dmdinit.ckpt) |
+| FLiTo 4-step, MF init | 4-step generator ("ours (MF init)", 4 steps, in the paper) | prototyping | 0.4 s | 0.5 s | 9 s | [flito_4step_mfinit.ckpt](https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_4step_mfinit.ckpt) |
 
 Runtime is from an input image to 3D Gaussians: generating the latent tokens plus decoding them into 3D Gaussians,
 averaged over 50 Objaverse objects. It excludes background removal and saving the result.
@@ -158,6 +158,11 @@ The demo is a FastAPI server. It runs on Linux with GPU and on macOS with Apple 
 pixi run python demos/flito/fastapi_flito_demo.py --port 8000
 ```
 
+In a terminal, the demo first shows a menu of the released models, with their quality, speed on your kind of
+machine and download size. Enter starts the highlighted model; Space adds more to compare side by side (on a Mac,
+or with one GPU, one model at a time is recommended). The menu also shows how to skip it next time:
+`--checkpoint_url` with the model's short name (see below).
+
 Then open `http://localhost:8000` in a browser and upload an image (on a remote machine, forward the port
 first: `ssh -L 8000:localhost:8000 <machine>`). The result is shown as 3D Gaussians
 and can be downloaded as `.spz` or `.ply`.
@@ -181,12 +186,12 @@ M5 Max an image takes about 1 s on the GPU and 7 s on the CPU. On
 Linux it runs on CUDA.
 
 Useful flags:
-- `--checkpoint_url`: one or more checkpoints (default: FLiTo 1-step). With several, each input image
+- `--checkpoint_url`: one or more checkpoints, which skips the menu: the released models' short names
+  (`flito_teacher_fm`, `flito_1step`, `flito_4step_dmdinit`, `flito_4step_mfinit`), local paths or URLs. Without
+  it and outside a terminal (a script, a job's log), the demo serves FLiTo 1-step. With several, each input image
   goes through all of them, shown side by side:
   ```bash
-  pixi run python demos/flito/fastapi_flito_demo.py --port 8000 --checkpoint_url \
-      https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_1step.ckpt \
-      https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_4step_dmdinit.ckpt
+  pixi run python demos/flito/fastapi_flito_demo.py --port 8000 --checkpoint_url flito_1step flito_4step_dmdinit
   ```
 - `--port`: the port to serve on (default `7860`).
 - `--multi_sampler`: only for checkpoints written by training (see

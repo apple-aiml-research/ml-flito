@@ -9,23 +9,23 @@ FastAPI demo for FLiTo / LiTo image-to-3D generation.
 
 Usage (at the repo root):
 
-    # FLiTo 1-step (the default checkpoint). On a Mac it samples with MLX on the Apple GPU.
+    # In a terminal, a menu lists the released models (quality, speed, download size): pick one, or several to
+    # compare side by side. On a Mac the generators sample with MLX on the Apple GPU.
     python demos/flito/fastapi_flito_demo.py
 
-    # FLiTo 4-step
-    python demos/flito/fastapi_flito_demo.py --checkpoint_url https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_4step_dmdinit.ckpt
+    # Skip the menu: FLiTo 4-step
+    python demos/flito/fastapi_flito_demo.py --checkpoint_url flito_4step_dmdinit
 
     # Side by side, one slot per checkpoint (in order), optionally one GPU each:
-    python demos/flito/fastapi_flito_demo.py \
-        --checkpoint_url https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_1step.ckpt \
-                         https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_4step_dmdinit.ckpt \
-        --device cuda:0 cuda:1
+    python demos/flito/fastapi_flito_demo.py --checkpoint_url flito_1step flito_4step_dmdinit --device cuda:0 cuda:1
 
     Then open http://localhost:7860 (see --port).
 
-    --checkpoint_url takes local paths or http(s) URLs; URLs are downloaded once into
-    artifacts/checkpoints. Columns are labelled with the checkpoint's own config["name"] by default;
-    --name overrides that per slot ('' keeps the default).
+    --checkpoint_url takes the released models' short names (flito_teacher_fm, flito_1step, flito_4step_dmdinit,
+    flito_4step_mfinit: `model_menu.RELEASED_MODELS`), local paths or http(s) URLs; the released models and other
+    URLs are downloaded once into artifacts/checkpoints. Without it, the menu opens when the demo starts in a
+    terminal; elsewhere (a pipe, a job's log) the demo serves flito_1step. Columns are labelled with the checkpoint's
+    own config["name"] by default; --name overrides that per slot ('' keeps the default).
 
     A checkpoint trained with LiToDiTMultiTrainer (or a generator exported from one with
     scripts/export_generator_ckpt.py, which is what the released checkpoints are) records the
@@ -116,6 +116,13 @@ first_splat_format = "ply"
 # The demo writes no video. PyAV (the `vis` extra) and OpenCV each bundle FFmpeg, and with both loaded macOS warns
 # about duplicate Objective-C classes. torchvision imports PyAV whenever it is installed: keep it out of this process.
 sys.modules.setdefault("av", None)
+
+# The start-up model menu and the released models' short names live next to this file (model_menu.py). Running the
+# demo as a script puts this folder on the path; loading it by file path (importlib, runpy) does not.
+DEMO_DIR = os.path.dirname(os.path.abspath(__file__))
+if DEMO_DIR not in sys.path:
+    sys.path.insert(0, DEMO_DIR)
+import model_menu  # noqa: E402
 
 from lito.eval_scripts import st_paper_utils
 from lito.eval_scripts.st_model_utils import load_model
@@ -2662,6 +2669,49 @@ async def health():
     }
 
 
+def choose_checkpoints(args: argparse.Namespace) -> T.Optional[T.List[str]]:
+    """The checkpoints to serve, one per model slot, as http(s) URLs or local paths.
+
+    --checkpoint_url's values, with the released models' short names turned into their URLs. Without it: what the user
+    picks from the menu of released models (`model_menu`) when the demo starts in a terminal, or None if they quit;
+    elsewhere (a pipe, a job's log) the default model, saying how to pick another.
+
+    Args:
+        args: the parsed arguments: checkpoint_url, and, for the menu's note on the tokenizer's download,
+            voxel_decoder_checkpoint_url, sdf_mesh and enable_pbr_mesh.
+
+    Raises:
+        ValueError: a --checkpoint_url value is no http(s) URL, existing file or released model's short name.
+    """
+    names = args.checkpoint_url
+    if names is None and model_menu.interactive():
+        tokenizer_url = args.voxel_decoder_checkpoint_url
+        needs_tokenizer = tokenizer_url.startswith(("http://", "https://")) and (
+            args.sdf_mesh != "off" or args.enable_pbr_mesh
+        )
+        cached = model_menu.downloaded(
+            [m["url"] for m in model_menu.RELEASED_MODELS] + ([tokenizer_url] if needs_tokenizer else []),
+            download_dir_root=os.path.abspath(os.path.join("artifacts", "checkpoints")),
+        )
+        picks = model_menu.pick_models(
+            model_menu.machine_profile(model_menu.probe_machine()),
+            cached,
+            tokenizer_cached=cached.get(tokenizer_url, True),
+        )
+        if picks is None:
+            return None
+        print(model_menu.describe_pick(picks))
+        names = [m["name"] for m in picks]
+    elif names is None:
+        default = model_menu.model_by_name(model_menu.DEFAULT_MODEL)
+        print(
+            f"Model: {default['label']}, the default (pick another with --checkpoint_url, e.g. "
+            "--checkpoint_url flito_4step_dmdinit, or start the demo in a terminal to choose from a menu)"
+        )
+        names = [default["name"]]
+    return [model_menu.resolve_checkpoint(name) for name in names]
+
+
 # ============================================================================
 # Main
 # ============================================================================
@@ -2678,10 +2728,12 @@ if __name__ == "__main__":
         "--checkpoint_url",
         type=str,
         nargs="+",
-        default=["https://huggingface.co/apple/FLiTo/resolve/v1.0/flito_1step.ckpt"],
-        help="One or more checkpoints (local paths or http(s) URLs). Each becomes its own model slot "
-        "('a', 'b', 'c', ...) and the input image is run through all of them concurrently, shown side "
-        "by side.",
+        default=None,
+        help="One or more checkpoints: released models by short name ("
+        + ", ".join(m["name"] for m in model_menu.RELEASED_MODELS)
+        + "), local paths or http(s) URLs. Each becomes its own model slot ('a', 'b', 'c', ...) and the input image "
+        "is run through all of them concurrently, shown side by side. Without it, a menu of the released models opens "
+        f"when the demo starts in a terminal; elsewhere the demo serves {model_menu.DEFAULT_MODEL}.",
     )
     parser.add_argument(
         "--rembg_model",
@@ -2864,13 +2916,21 @@ if __name__ == "__main__":
     print("FLiTo - Image to 3D Generator")
     print("=" * 60)
 
+    # The models to serve: --checkpoint_url's, or the user's pick from the menu, or the default model
+    try:
+        checkpoint_urls = choose_checkpoints(args)
+    except ValueError as e:  # a --checkpoint_url value that names nothing
+        parser.error(str(e))
+    if checkpoint_urls is None:
+        print("No model picked; the demo did not start.")
+        sys.exit(0)
+
     # Where background removal runs is settled (and said, with how to get the Apple GPU) now, not on a request
     try:
         get_rembg_session()
     except RuntimeError as e:  # --rembg_device mps, but it cannot run there
         sys.exit(f"[Background removal] {e}")
 
-    checkpoint_urls = args.checkpoint_url
     model_ids = [chr(ord("a") + i) for i in range(len(checkpoint_urls))]
 
     if args.device:
