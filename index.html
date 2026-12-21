@@ -22,7 +22,7 @@
   sup { position: relative; top: -.5em; font-size: .75em; line-height: 0; vertical-align: baseline; }
   ul { margin: 0; padding: 0; list-style: none; }
   button, input { font: inherit; margin: 0; }
-  header, .sub-header, .intro, .tool, .results-bar, #scenes, footer { padding: 0 30px; }
+  header, .sub-header, .intro, .tool, .results-bar, #scenes, .bibtex, footer { padding: 0 30px; }
   /* Title, authors and intro use the LiTo page's 980px column; the results use the Size width. */
   .container { max-width: 980px; margin: 0 auto; }
   header { padding-top: 26px; padding-bottom: 10px; }
@@ -31,6 +31,7 @@
   .links li { display: flex; gap: 5px; align-items: center; }
   .links img { height: 16px; }
   .sub-header .container { padding: 20px 0 24px; }
+  .venue { margin-bottom: 8px; font-size: 1.5rem; line-height: 1.3; font-weight: 700; }
   .authors { display: flex; flex-wrap: wrap; gap: 5px; color: #000; }
   .authors li:not(:last-child)::after { content: ",\00a0"; }
   .affiliations { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-top: .5rem; }
@@ -95,11 +96,14 @@
            border-radius: 4px; background: rgba(0,0,0,.7); color: #fff; font-size: 12px; font-weight: 600; line-height: 1.4; }
   .tiles .hl span { background: #0056b3; font-weight: 700; }
   .credit { margin: 16px 0 0; text-align: center; color: #333; }
+  .bibtex .container { padding: 48px 0; border-top: 1px solid #000; }
+  .bibtex pre { margin: 16px 0 0; padding: 16px 20px; border: 1px solid #dee2e6; border-radius: 8px; background: #f5f5f5;
+          color: #000; font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; }
   footer .container { padding: 24px 0 40px; border-top: 1px solid #000; font-size: 14px; color: #6c757d; }
   footer p + p { margin-top: 12px; }
   footer a { color: inherit; text-decoration: underline; }
   @media (max-width: 768px) {
-    header, .sub-header, .intro, .tool, .results-bar, #scenes, footer { padding-left: 15px; padding-right: 15px; }
+    header, .sub-header, .intro, .tool, .results-bar, #scenes, .bibtex, footer { padding-left: 15px; padding-right: 15px; }
     .photos { grid-template-columns: repeat(4, 1fr); }
     header { padding-top: 16px; }
     h1 { font-size: 2rem; }
@@ -120,7 +124,7 @@
     <h1>FLiTo: Fast High-Fidelity 3D Generation via Image Supervision</h1>
     <nav>
       <ul class="links">
-        <li><img src="assets/apple-icon.svg" alt=""><a href="https://machinelearning.apple.com/" target="_blank" rel="noopener">Paper</a></li>
+        <li><img src="assets/apple-icon.svg" alt=""><a href="https://arxiv.org/abs/2612.29504" target="_blank" rel="noopener">Paper</a></li>
         <!-- assets/github-icon.svg is GitHub's own GitHub_Invertocat_Black.svg, unmodified, from GitHub_Logos.zip at https://brand.github.com/foundations/logo -->
         <li><img src="assets/github-icon.svg" alt=""><a href="https://github.com/apple-aiml-research/ml-flito" target="_blank" rel="noopener">Code</a></li>
         <!-- assets/huggingface-icon.svg is Hugging Face's own hf-logo-monochrome.svg, unmodified, from https://huggingface.co/brand -->
@@ -131,6 +135,7 @@
 </header>
 <section class="sub-header">
   <div class="container">
+    <p class="venue"><a href="https://iclr.cc/Conferences/2027" target="_blank" rel="noopener">ICLR 2027</a></p>
     <ul class="authors">
       <li>Dorian Chan<sup>1*</sup></li>
       <li>Niki Nezakati<sup>2*</sup></li>
@@ -155,14 +160,14 @@
 <!--        We derive a variational objective that naturally unifies conditioning-image reconstruction with distribution matching against a teacher 3D generator.-->
 <!--        Building on this formulation, we incorporate complementary forms of 2D supervision, including feature-distribution matching, semantic consistency, and human preference.-->
 <!--        Through extensive ablations, we analyze the contribution of each supervision signal and show that 2D supervision is particularly effective in the challenging single-step regime.-->
-<!--        Our final single-step generator achieves state-of-the-art speed and generation quality among single-step 3D generators, reducing FID by 47% over the strongest baseline while running in 67.5 ms on an NVIDIA B200 GPU and 2.5 seconds on an MacBook Pro with M5 Max.-->
+<!--        Our final single-step generator achieves state-of-the-art speed and generation quality among single-step 3D generators, reducing FID by 47% over the strongest baseline while running in 67.5 ms on an NVIDIA B200 GPU and 2.4 seconds on a MacBook Pro with M5 Max.-->
 <!--      </p>-->
       <p>
         We found that the performance of recent image-to-3D generative models degrade rapidly when we reduce the number of sampling steps, regardless of distillation.
         In this work, we study how 2D supervision can be effectively incorporated to improve single- and few-step latent 3D generation.
         We derive a variational objective that naturally unifies conditioning-image reconstruction with distribution matching against a teacher 3D generator.
         Building on this formulation, we incorporate complementary forms of 2D supervision, including feature-distribution matching, semantic consistency, and human preference.
-        Our single-step generator achieves state-of-the-art speed and generation quality among single-step 3D generators, <strong> reducing FID by 47% over the strongest baseline while running in 67.5 ms on an NVIDIA B200 GPU and 2.5 seconds on an MacBook Pro with M5 Max.</strong>
+        Our single-step generator achieves state-of-the-art speed and generation quality among single-step 3D generators, <strong> reducing FID by 47% over the strongest baseline while running in 67.5 ms on an NVIDIA B200 GPU and 2.4 seconds on a MacBook Pro with M5 Max.</strong>
       </p>
       <p>
         <strong><a href="https://github.com/apple-aiml-research/ml-flito#installation" target="_blank" rel="noopener">Try our demo on your Mac!</a></strong>
@@ -173,11 +178,12 @@
   <section class="tool" id="tool">
     <div class="container">
       <h2><a href="#tool">FLiTo as a 3D generation tool for LLMs</a></h2>
-      <p>The example showcases FLiTo's capability as a tool for an LLM.
-        Here, we captured 7 photos of our break room.
-        Claude wrote a 3js code that has coarse shape and texture (shown in the demo),
-        and then called FLiTo as a tool to generate individual objects separately,
-        benefiting from FLiTo's speed and quality. The entire generation was done on Mac.
+      <p>A whole scene can be generated one object at a time.
+        We took 7 photos of our break room, and Claude wrote three.js code that models the room
+        with coarse shapes and textures (switch the 3D room to "Original mesh" to see it).
+        Claude then called FLiTo as a tool to generate each object separately, relying on FLiTo's speed and quality.
+        Because every object is its own 3D model, you can open the fridge and pick things up.
+        All 3D generation ran on a Mac.
       </p>
       <p>
         <strong><a href="coffee_room/index.html" target="_blank" rel="noopener">See the 3D room for yourself!</a></strong>
@@ -214,6 +220,17 @@
       </div>
     </div>
     <div id="scenes"></div>
+  </section>
+  <section class="bibtex" id="bibtex">
+    <div class="container">
+      <h2><a href="#bibtex">BibTeX</a></h2>
+      <pre><code>@inproceedings{chan2027flito,
+    author    = {Dorian Chan$^\ast$ and Niki Nezakati$^\ast$ and Muhammed Kocabas and Vishwanath Saragadam and Oncel Tuzel and Jen-Hao Rick Chang$^\ast$},
+    title     = {{FLiTo: Fast High-Fidelity 3D Generation via Image Supervision}},
+    booktitle = {International Conference on Learning Representations},
+    year      = {2027},
+}</code></pre>
+    </div>
   </section>
 </main>
 <footer>
