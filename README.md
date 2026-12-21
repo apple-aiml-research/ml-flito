@@ -3,10 +3,10 @@
 [Dorian Chan*](https://dorianchan.com/), [Niki Nezakati*](https://nikinezakati.github.io), [Muhammed Kocabas](https://github.com/mkocabas), 
 [Vishwanath Saragadam](https://vishwa91.github.io), [Oncel Tuzel](https://www.onceltuzel.net), [Jen-Hao Rick Chang*](https://rick-chang.github.io)
 
-
+**ICLR 2027**
 
 <p align="center">
-<a href="TODO(release): arXiv URL"><img src='https://img.shields.io/badge/arXiv-Paper-red?logo=arxiv&logoColor=white' alt='arXiv'></a>
+<a href="https://arxiv.org/abs/2612.29504"><img src='https://img.shields.io/badge/arXiv-Paper-red?logo=arxiv&logoColor=white' alt='arXiv'></a>
 <a href="https://apple-aiml-research.github.io/ml-flito/"><img src='https://img.shields.io/badge/Project_Page-Website-green?logo=googlechrome&logoColor=white' alt='Project Page'></a>
 <a href="https://huggingface.co/apple/FLiTo"><img src='https://img.shields.io/badge/Hugging_Face-Models-yellow?logo=huggingface&logoColor=white' alt='Hugging Face'></a>
 </p>
@@ -349,7 +349,12 @@ Our codebase is built using multiple open-source contributions; please see
 ## Citations
 
 ```bibtex
-TODO(release): FLiTo BibTeX
+@inproceedings{chan2027flito,
+    author    = {Dorian Chan$^\ast$ and Niki Nezakati$^\ast$ and Muhammed Kocabas and Vishwanath Saragadam and Oncel Tuzel and Jen-Hao Rick Chang$^\ast$},
+    title     = {{FLiTo: Fast High-Fidelity 3D Generation via Image Supervision}},
+    booktitle = {International Conference on Learning Representations},
+    year      = {2027},
+}
 ```
 
 FLiTo builds on LiTo:

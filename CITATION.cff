@@ -22,7 +22,7 @@ authors:
     given-names: Jen-Hao Rick
     affiliation: Apple
 preferred-citation:
-  type: article
+  type: conference-paper
   title: "FLiTo: Fast High-Fidelity 3D Generation via Image Supervision"
   authors:
     - family-names: Chan
@@ -37,6 +37,6 @@ preferred-citation:
       given-names: Oncel
     - family-names: Chang
       given-names: Jen-Hao Rick
-  year: 2026
-  journal: "arXiv preprint"  # TODO(release): venue, if accepted
-  url: "https://arxiv.org/abs/XXXX.XXXXX"  # TODO(release): arXiv URL
+  collection-title: "International Conference on Learning Representations"
+  year: 2027
+  url: "https://arxiv.org/abs/2612.29504"
